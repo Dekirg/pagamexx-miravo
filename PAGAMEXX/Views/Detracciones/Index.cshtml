@@ -1,0 +1,70 @@
+﻿@{
+    ViewData["Title"] = "Detracciones SPOT - Banco de la Nación";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold m-0">Control de Detracciones (SPOT)</h2>
+        <small class="text-muted">Sistema de Pago de Obligaciones Tributarias - Cuenta Banco de la Nación</small>
+    </div>
+    <div class="d-flex gap-2">
+        <button class="btn btn-outline-primary"><i class="bi bi-file-earmark-spreadsheet me-1"></i> Generar Macro TXT SUNAT</button>
+        <button class="btn btn-primary"><i class="bi bi-bank me-1"></i> Cargar Constancia de Depósito</button>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm p-3 border-start border-primary border-4">
+            <span class="text-muted small fw-bold">DETRACCIONES POR COBRAR (CLIENTES)</span>
+            <h3 class="fw-bold mb-0 text-primary">S/ @string.Format("{0:N2}", ViewBag.DetraccionesVentas)</h3>
+            <small class="text-muted" style="font-size: 0.75rem;">Depósitos a recibir en la Cuenta BN</small>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm p-3 border-start border-warning border-4">
+            <span class="text-muted small fw-bold">DETRACCIONES POR PAGAR (PROVEEDORES)</span>
+            <h3 class="fw-bold mb-0 text-warning">S/ @string.Format("{0:N2}", ViewBag.DetraccionesCompras)</h3>
+            <small class="text-muted" style="font-size: 0.75rem;">Depósitos a realizar en BN</small>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm p-3 border-start border-success border-4">
+            <span class="text-muted small fw-bold">SALDO ESTIMADO BN</span>
+            <h3 class="fw-bold mb-0 text-success">S/ @string.Format("{0:N2}", ViewBag.SaldoEstimadoCuentaBN)</h3>
+            <small class="text-muted" style="font-size: 0.75rem;">Disponible para pago de Impuestos SUNAT</small>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body">
+        <h5 class="fw-bold mb-3"><i class="bi bi-info-circle text-primary me-2"></i>Resumen de Operaciones Sujetas a SPOT</h5>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Concepto</th>
+                        <th>Tasa Aplicable</th>
+                        <th>Monto Mínimo</th>
+                        <th>Estado de Cuenta BN</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Servicios prestados / Contratas</td>
+                        <td>12% / 10%</td>
+                        <td>> S/ 700.00</td>
+                        <td><span class="badge bg-success-subtle text-success">Conforme</span></td>
+                    </tr>
+                    <tr>
+                        <td>Venta de Bienes Sujetos a SPOT</td>
+                        <td>10% / 4%</td>
+                        <td>> S/ 700.00</td>
+                        <td><span class="badge bg-info-subtle text-info">Sincronizado</span></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,515 @@
+﻿@using System.Globalization
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Dashboard Principal";
+    var culturaPe = new CultureInfo("es-PE");
+
+    string periodoSel = ViewBag.PeriodoSeleccionado as string ?? "todos";
+    decimal totalVentas = ViewBag.TotalVentas != null ? Convert.ToDecimal(ViewBag.TotalVentas) : 0m;
+    decimal totalGastos = ViewBag.TotalGastos != null ? Convert.ToDecimal(ViewBag.TotalGastos) : 0m;
+    decimal totalPlanilla = ViewBag.TotalPlanilla != null ? Convert.ToDecimal(ViewBag.TotalPlanilla) : 0m;
+    decimal totalHonorarios = ViewBag.TotalHonorarios != null ? Convert.ToDecimal(ViewBag.TotalHonorarios) : 0m;
+    decimal utilidadNeta = ViewBag.UtilidadNeta != null ? Convert.ToDecimal(ViewBag.UtilidadNeta) : 0m;
+    decimal igvAPagar = ViewBag.IgvAPagar != null ? Convert.ToDecimal(ViewBag.IgvAPagar) : 0m;
+    int totalColaboradores = ViewBag.TotalColaboradores != null ? Convert.ToInt32(ViewBag.TotalColaboradores) : 0;
+    int totalRecibos = ViewBag.TotalRecibos != null ? Convert.ToInt32(ViewBag.TotalRecibos) : 0;
+    int recibosPendientes = ViewBag.RecibosPendientes != null ? Convert.ToInt32(ViewBag.RecibosPendientes) : 0;
+
+    decimal reservaImpuestos = igvAPagar + Math.Round(totalVentas * 0.015m, 2);
+    decimal margenSeguridad = Math.Round(totalVentas * 0.15m, 2);
+    decimal presupuestoMaximoSeguro = utilidadNeta - reservaImpuestos - margenSeguridad;
+    if (presupuestoMaximoSeguro < 0) { presupuestoMaximoSeguro = 0m; }
+
+    var ultimosMovimientos = ViewBag.UltimosMovimientos as IEnumerable<PAGAMEXX.Controllers.HomeController.MovimientoDashboardItem>;
+
+    var simDataJson = JsonSerializer.Serialize(new
+    {
+        ventas = totalVentas,
+        gastos = totalGastos,
+        planilla = totalPlanilla + totalHonorarios,
+        utilidad = utilidadNeta,
+        igv = igvAPagar,
+        maxSeguro = presupuestoMaximoSeguro
+    });
+}
+
+<style>
+    .kpi-card {
+        border: 0;
+        border-radius: 14px;
+        background: #ffffff;
+        box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+        .kpi-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+        }
+
+    .kpi-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.2rem;
+    }
+
+    .section-card {
+        border: 0;
+        border-radius: 14px;
+        background: #ffffff;
+        box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+    }
+
+    .simulator-card {
+        border: 0;
+        border-radius: 14px;
+        background: linear-gradient(135deg, #14141F 0%, #231633 100%);
+        color: #ffffff;
+        box-shadow: 0 8px 24px rgba(18, 18, 26, 0.16);
+    }
+
+    .sim-box {
+        background: rgba(255, 255, 255, 0.07);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 12px;
+    }
+
+    @@media print {
+        .sidebar, .top-navbar, footer, .no-print, .btn {
+            display: none !important;
+        }
+
+        .main-wrapper {
+            margin-left: 0 !important;
+            width: 100% !important;
+        }
+    }
+</style>
+
+<div class="container-fluid px-0">
+    <!-- Encabezado y Filtro por Periodo -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h2 class="fw-bold m-0 text-dark">Dashboard General</h2>
+            <small class="text-muted">Resumen financiero, recomendaciones inteligentes y simulador de gastos — MIRAVO S.A.C.</small>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2 no-print">
+            <form asp-action="Index" method="get" class="d-flex align-items-center gap-1">
+                <select name="periodo" class="form-select form-select-sm fw-semibold" style="width: 165px;" onchange="this.form.submit()">
+                    <option value="todos" selected="@(periodoSel == "todos")">Todo el historial</option>
+                    <option value="2026-10" selected="@(periodoSel == "2026-10")">Octubre 2026</option>
+                    <option value="2026-11" selected="@(periodoSel == "2026-11")">Noviembre 2026</option>
+                    <option value="2026-12" selected="@(periodoSel == "2026-12")">Diciembre 2026</option>
+                </select>
+            </form>
+            <button type="button" onclick="window.print()" class="btn btn-sm btn-outline-dark px-3 py-2 fw-semibold">
+                <i class="bi bi-file-earmark-pdf-fill text-danger me-1"></i> Exportar PDF
+            </button>
+            <a asp-controller="Ventas" asp-action="Index" class="btn btn-sm btn-primary px-3 py-2 fw-semibold">
+                <i class="bi bi-plus-lg me-1"></i> Nueva Venta
+            </a>
+            <a asp-controller="Gastos" asp-action="Index" class="btn btn-sm btn-outline-secondary px-3 py-2 fw-semibold">
+                <i class="bi bi-receipt me-1"></i> Registrar Gasto
+            </a>
+            <span class="badge bg-success-subtle text-success fs-6 px-3 py-2 border border-success-subtle">
+                <i class="bi bi-check-circle-fill me-1"></i> Sincronizado
+            </span>
+        </div>
+    </div>
+
+    <!-- Alertas y Recomendaciones Inteligentes -->
+    <div class="mb-4">
+        @if (utilidadNeta < 0)
+        {
+            <div class="alert alert-danger border-0 shadow-sm d-flex flex-wrap align-items-center justify-content-between gap-2 rounded-3 mb-2" role="alert">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-exclamation-octagon-fill fs-5"></i>
+                    <div>
+                        <strong>Alerta de Liquidez:</strong> Tus egresos superan tus ventas en <strong>S/ @Math.Abs(utilidadNeta).ToString("N2", culturaPe)</strong>. Se recomienda pausar gastos no esenciales hasta equilibrar caja.
+                    </div>
+                </div>
+                <a asp-controller="Gastos" asp-action="Index" class="btn btn-sm btn-danger no-print">Revisar Gastos</a>
+            </div>
+        }
+        else
+        {
+            <div class="alert alert-success border-0 shadow-sm d-flex flex-wrap align-items-center justify-content-between gap-2 rounded-3 mb-2" role="alert">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-lightbulb-fill fs-5"></i>
+                    <div>
+                        <strong>Recomendación de Gasto Seguro:</strong> Tras reservar <strong>S/ @reservaImpuestos.ToString("N2", culturaPe)</strong> para impuestos SUNAT y un 15% de margen de seguridad, puedes gastar hasta <strong>S/ @presupuestoMaximoSeguro.ToString("N2", culturaPe)</strong> sin comprometer tu utilidad.
+                    </div>
+                </div>
+                <a href="#simuladorGastos" class="btn btn-sm btn-success fw-semibold no-print">Probar en Simulador</a>
+            </div>
+        }
+
+        @if (recibosPendientes > 0)
+        {
+            <div class="alert alert-warning border-0 shadow-sm d-flex flex-wrap align-items-center justify-content-between gap-2 rounded-3 mb-2" role="alert">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-file-earmark-excel-fill fs-5"></i>
+                    <div>
+                        <strong>Recibos 4ta Categoría Pendientes:</strong> Tienes <strong>@recibosPendientes</strong> recibo(s) por honorarios pendientes de pago o retención (8%).
+                    </div>
+                </div>
+                <a asp-controller="Recibos" asp-action="Index" class="btn btn-sm btn-warning fw-semibold no-print">Ver Recibos</a>
+            </div>
+        }
+    </div>
+
+    <!-- 4 Tarjetas KPI Principales -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="kpi-card p-3 h-100 border-start border-primary border-4">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <span class="text-muted small fw-bold text-uppercase">Ventas Totales</span>
+                    <div class="kpi-icon bg-primary-subtle text-primary">
+                        <i class="bi bi-graph-up-arrow"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-1 text-primary">S/ @totalVentas.ToString("N2", culturaPe)</h3>
+                <small class="text-muted">Ingresos facturados registrados</small>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="kpi-card p-3 h-100 border-start border-danger border-4">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <span class="text-muted small fw-bold text-uppercase">Gastos y Compras</span>
+                    <div class="kpi-icon bg-danger-subtle text-danger">
+                        <i class="bi bi-cart-dash"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-1 text-danger">S/ @totalGastos.ToString("N2", culturaPe)</h3>
+                <small class="text-muted">Egresos operativos y compras</small>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="kpi-card p-3 h-100 border-start @(utilidadNeta >= 0 ? "border-success" : "border-danger") border-4">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <span class="text-muted small fw-bold text-uppercase">Estimación Utilidad</span>
+                    <div class="kpi-icon @(utilidadNeta >= 0 ? "bg-success-subtle text-success" : "bg-danger-subtle text-danger")">
+                        <i class="bi bi-wallet2"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-1 @(utilidadNeta >= 0 ? "text-success" : "text-danger")">
+                    S/ @utilidadNeta.ToString("N2", culturaPe)
+                </h3>
+                <small class="text-muted">Descontando gastos y planilla</small>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="kpi-card p-3 h-100 border-start border-warning border-4">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <span class="text-muted small fw-bold text-uppercase">Estimación IGV por Pagar</span>
+                    <div class="kpi-icon bg-warning-subtle text-warning">
+                        <i class="bi bi-percent"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-1 text-warning">S/ @igvAPagar.ToString("N2", culturaPe)</h3>
+                <small class="text-muted">Débito fiscal menos crédito fiscal</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Simulador Interactivo "¿Cuánto puedo gastar?" -->
+    <div id="simuladorGastos" class="simulator-card p-4 mb-4 no-print" data-finanzas='@Html.Raw(simDataJson)'>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <span class="badge bg-warning text-dark fw-bold mb-1"><i class="bi bi-sliders me-1"></i> SIMULADOR FINANCIERO EN VIVO (NO AFECTA TUS REGISTROS)</span>
+                <h5 class="fw-bold mb-0 text-white">¿Cuánto puedo gastar sin quedarme sin liquidez?</h5>
+                <small class="text-white-50">Mueve el control o escribe un monto hipotético para simular el impacto en tu utilidad e IGV antes de comprar.</small>
+            </div>
+            <div class="text-end">
+                <span class="badge bg-info text-dark px-3 py-2 fw-bold">
+                    Tope Recomendado: S/ @presupuestoMaximoSeguro.ToString("N2", culturaPe)
+                </span>
+            </div>
+        </div>
+
+        <div class="row g-3 align-items-center">
+            <div class="col-lg-5">
+                <div class="sim-box p-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <label for="simGastoInput" class="small fw-bold text-white mb-0">Gasto hipotético a evaluar (S/):</label>
+                        <input type="number" id="simGastoInput" class="form-control form-control-sm text-end fw-bold"
+                               style="width: 130px;" min="0" max="50000" step="50" value="1000" />
+                    </div>
+                    <input type="range" id="simGastoRange" class="form-range" min="0" max="15000" step="50" value="1000" />
+                    <div class="d-flex justify-content-between text-white-50" style="font-size: 0.72rem;">
+                        <span>S/ 0</span>
+                        <span>Tope seguro: S/ @presupuestoMaximoSeguro.ToString("N0", culturaPe)</span>
+                        <span>S/ 15,000</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-7">
+                <div class="row g-2">
+                    <div class="col-md-4">
+                        <div class="sim-box p-3 h-100">
+                            <small class="text-white-50 d-block">Utilidad Simulada</small>
+                            <h4 id="simUtilidadResult" class="fw-bold text-success mb-0 mt-1">S/ 0.00</h4>
+                            <small id="simEstadoTexto" class="text-success" style="font-size: 0.75rem;">Viable</small>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="sim-box p-3 h-100">
+                            <small class="text-white-50 d-block">Ahorro IGV (Crédito 18%)</small>
+                            <h4 id="simAhorroIgv" class="fw-bold text-info mb-0 mt-1">S/ 0.00</h4>
+                            <small class="text-white-50" style="font-size: 0.75rem;">Con factura sustentada</small>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="sim-box p-3 h-100">
+                            <small class="text-white-50 d-block">Diagnóstico del Asesor</small>
+                            <div id="simRecomendacion" class="small fw-semibold text-white mt-1">
+                                Gasto dentro del margen saludable.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Gráfico, Módulos Operativos y Checklist de Cierre -->
+    <div class="row g-3 mb-4">
+        <div class="col-lg-6">
+            <div class="section-card p-4 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h5 class="fw-bold mb-0">Distribución Financiera</h5>
+                        <small class="text-muted">Comparativa de ingresos, egresos, utilidad neta e IGV</small>
+                    </div>
+                    <span class="badge bg-light text-dark border">PEN (S/)</span>
+                </div>
+                <div style="height: 240px;">
+                    <canvas id="miravoChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="d-flex flex-column gap-3 h-100">
+                <div class="section-card p-3">
+                    <h6 class="fw-bold mb-2"><i class="bi bi-list-check text-primary me-2"></i>Checklist de Control y Cierre Mensual</h6>
+                    <div class="form-check small mb-1">
+                        <input class="form-check-input cierre-check" type="checkbox" id="chkVentas">
+                        <label class="form-check-label" for="chkVentas">Comprobantes de ventas del mes registrados y validados</label>
+                    </div>
+                    <div class="form-check small mb-1">
+                        <input class="form-check-input cierre-check" type="checkbox" id="chkCompras">
+                        <label class="form-check-label" for="chkCompras">Gastos y compras verificados para crédito fiscal</label>
+                    </div>
+                    <div class="form-check small mb-1">
+                        <input class="form-check-input cierre-check" type="checkbox" id="chkPlanilla">
+                        <label class="form-check-label" for="chkPlanilla">Planilla (@totalColaboradores colab.) y recibos 4ta (@totalRecibos) revisados</label>
+                    </div>
+                    <div class="form-check small mb-0">
+                        <input class="form-check-input cierre-check" type="checkbox" id="chkSunat">
+                        <label class="form-check-label" for="chkSunat">SIRE y liquidación PDT 621 revisados con contabilidad</label>
+                    </div>
+                </div>
+
+                <div class="section-card p-3 flex-fill">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="fw-bold mb-0"><i class="bi bi-people-fill text-primary me-2"></i>Planilla &amp; Cumplimiento SUNAT</h6>
+                        <span class="badge bg-light text-dark border">Planilla: S/ @((totalPlanilla + totalHonorarios).ToString("N2", culturaPe))</span>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 no-print">
+                        <a asp-controller="Colaboradores" asp-action="Index" class="btn btn-sm btn-outline-primary flex-fill">Colaboradores</a>
+                        <a asp-controller="Recibos" asp-action="Index" class="btn btn-sm btn-outline-secondary flex-fill">Recibos 4ta</a>
+                        <a asp-controller="Sire" asp-action="Index" class="btn btn-sm btn-outline-primary flex-fill">SIRE</a>
+                        <a asp-controller="Impuestos" asp-action="Index" class="btn btn-sm btn-outline-success flex-fill">PDT 621</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Últimos Registros -->
+    <div class="section-card p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <h5 class="fw-bold mb-0">Últimos Movimientos Registrados</h5>
+                <small class="text-muted">Historial reciente de ventas y gastos con aviso referencial de detracción (&gt; S/ 700.00)</small>
+            </div>
+            <div class="d-flex gap-2 no-print">
+                <a asp-controller="Ventas" asp-action="Index" class="btn btn-sm btn-light border">Ver Ventas</a>
+                <a asp-controller="Gastos" asp-action="Index" class="btn btn-sm btn-light border">Ver Gastos</a>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light small text-muted">
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Tipo</th>
+                        <th>Detalle / Referencia</th>
+                        <th class="text-end">Monto (S/)</th>
+                        <th class="text-center">Categoría / Tipo</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (ultimosMovimientos != null && ultimosMovimientos.Any())
+                    {
+                        foreach (var item in ultimosMovimientos)
+                        {
+                            <tr>
+                                <td>@item.Fecha</td>
+                                <td>
+                                    @if (item.Tipo == "Venta")
+                                    {
+                                        <span class="badge bg-primary-subtle text-primary"><i class="bi bi-arrow-down-left me-1"></i>Venta</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-danger-subtle text-danger"><i class="bi bi-arrow-up-right me-1"></i>Gasto</span>
+                                    }
+                                </td>
+                                <td class="fw-medium">
+                                    @item.Detalle
+                                    @if (item.AlertaDetraccion)
+                                    {
+                                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle ms-1" title="Monto superior a S/ 700.00: verificar si aplica detracción SPOT">
+                                            Revisar SPOT (&gt; S/ 700)
+                                        </span>
+                                    }
+                                </td>
+                                <td class="text-end fw-bold @(item.Tipo == "Venta" ? "text-success" : "text-danger")">
+                                    @(item.Tipo == "Venta" ? "+" : "-") S/ @item.Monto.ToString("N2", culturaPe)
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-light text-dark border">@item.Estado</span>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="5" class="text-center text-muted py-4">
+                                No hay movimientos registrados todavía.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        (function () {
+            // Checklist persistente en navegador
+            document.querySelectorAll('.cierre-check').forEach(function (chk) {
+                var key = 'miravo_cierre_' + chk.id;
+                chk.checked = localStorage.getItem(key) === '1';
+                chk.addEventListener('change', function () {
+                    localStorage.setItem(key, chk.checked ? '1' : '0');
+                });
+            });
+
+            var simContainer = document.getElementById('simuladorGastos');
+            if (!simContainer) return;
+
+            var datos = JSON.parse(simContainer.getAttribute('data-finanzas') || '{}');
+            var ventas = Number(datos.ventas || 0);
+            var gastos = Number(datos.gastos || 0);
+            var utilidadBase = Number(datos.utilidad || 0);
+            var igvBase = Number(datos.igv || 0);
+            var maxSeguro = Number(datos.maxSeguro || 0);
+
+            var inputNum = document.getElementById('simGastoInput');
+            var inputRange = document.getElementById('simGastoRange');
+            var outUtilidad = document.getElementById('simUtilidadResult');
+            var outEstado = document.getElementById('simEstadoTexto');
+            var outAhorroIgv = document.getElementById('simAhorroIgv');
+            var outRecom = document.getElementById('simRecomendacion');
+
+            function formatPEN(n) {
+                return 'S/ ' + n.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            }
+
+            function recalcularSimulacion(valor) {
+                var gastoSim = Math.max(0, Number(valor) || 0);
+                var nuevaUtilidad = utilidadBase - gastoSim;
+                var ahorroIgv = gastoSim - (gastoSim / 1.18);
+
+                outUtilidad.textContent = formatPEN(nuevaUtilidad);
+                outAhorroIgv.textContent = formatPEN(ahorroIgv);
+
+                if (nuevaUtilidad < 0) {
+                    outUtilidad.className = 'fw-bold text-danger mb-0 mt-1';
+                    outEstado.className = 'text-danger';
+                    outEstado.textContent = 'Riesgo de pérdida';
+                    outRecom.textContent = 'No recomendado: este gasto te dejaría en déficit de ' + formatPEN(Math.abs(nuevaUtilidad)) + '.';
+                } else if (gastoSim > maxSeguro) {
+                    outUtilidad.className = 'fw-bold text-warning mb-0 mt-1';
+                    outEstado.className = 'text-warning';
+                    outEstado.textContent = 'Precaución (Ajustado)';
+                    outRecom.textContent = 'Supera el tope seguro (' + formatPEN(maxSeguro) + '). Podría reducir tu reserva para SUNAT.';
+                } else {
+                    outUtilidad.className = 'fw-bold text-success mb-0 mt-1';
+                    outEstado.className = 'text-success';
+                    outEstado.textContent = 'Viable y saludable';
+                    outRecom.textContent = 'Gasto aprobado: mantienes liquidez para impuestos y margen operativo.';
+                }
+            }
+
+            inputRange.addEventListener('input', function () {
+                inputNum.value = this.value;
+                recalcularSimulacion(this.value);
+            });
+
+            inputNum.addEventListener('input', function () {
+                inputRange.value = Math.min(15000, Math.max(0, Number(this.value) || 0));
+                recalcularSimulacion(this.value);
+            });
+
+            recalcularSimulacion(inputNum.value);
+
+            var ctx = document.getElementById('miravoChart');
+            if (ctx) {
+                new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Ventas Totales', 'Gastos y Compras', 'Utilidad Neta', 'IGV por Pagar'],
+                        datasets: [{
+                            label: 'Monto (S/)',
+                            data: [ventas, gastos, utilidadBase, igvBase],
+                            backgroundColor: [
+                                'rgba(13, 110, 253, 0.85)',
+                                'rgba(220, 53, 69, 0.85)',
+                                utilidadBase >= 0 ? 'rgba(25, 135, 84, 0.85)' : 'rgba(220, 53, 69, 0.85)',
+                                'rgba(255, 193, 7, 0.9)'
+                            ],
+                            borderRadius: 8,
+                            maxBarThickness: 56
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+                            x: { grid: { display: false } }
+                        }
+                    }
+                });
+            }
+        })();
+    </script>
+}

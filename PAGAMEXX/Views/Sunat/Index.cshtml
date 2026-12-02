@@ -1,0 +1,70 @@
+﻿@{
+    ViewData["Title"] = "Impuestos SUNAT (PDT 621)";
+}
+
+<div class="container-fluid p-0">
+    <div class="mb-3">
+        <h4 class="fw-bold mb-0 text-dark">Declaración de Impuestos SUNAT (PDT 621)</h4>
+        <span class="text-muted small">Cálculo en tiempo real del IGV e Impuesto a la Renta mensual</span>
+    </div>
+
+    <!-- Resumen de Impuesto a Pagar -->
+    <div class="card border-0 shadow-sm bg-primary text-white p-3 rounded-3 mb-4">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <span class="text-white-50 text-uppercase extra-small fw-bold" style="font-size: 0.7rem;">Total Estimado a Pagar SUNAT</span>
+                <h3 class="fw-bold mb-0 mt-1">S/ @(((decimal)ViewBag.TotalImpuestoEstimado).ToString("N2"))</h3>
+            </div>
+            <i class="bi bi-bank fs-1 text-white-50"></i>
+        </div>
+    </div>
+
+    <!-- Desglose Tributario -->
+    <div class="row g-3">
+        <div class="col-md-6">
+            <div class="card border-0 shadow-sm rounded-3 bg-white h-100">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-calculator me-1 text-primary"></i> Impuesto General a la Ventas (IGV)</h6>
+                </div>
+                <div class="card-body">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">IGV Débito (Ventas):</span>
+                        <span class="fw-bold text-danger">S/ @(((decimal)ViewBag.IgvDebito).ToString("N2"))</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">IGV Crédito Fiscal (Compras/Gastos):</span>
+                        <span class="fw-bold text-success">- S/ @(((decimal)ViewBag.IgvCredito).ToString("N2"))</span>
+                    </div>
+                    <hr class="my-2" />
+                    <div class="d-flex justify-content-between fw-bold">
+                        <span>IGV Resultante a Pagar:</span>
+                        <span class="text-primary fs-6">S/ @(((decimal)ViewBag.IgvPagar).ToString("N2"))</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card border-0 shadow-sm rounded-3 bg-white h-100">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-percent me-1 text-primary"></i> Pago a Cuenta Renta (1.5%)</h6>
+                </div>
+                <div class="card-body">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Base Imponible Ventas:</span>
+                        <span class="fw-bold">S/ @((((decimal)ViewBag.TotalVentas) / 1.18m).ToString("N2"))</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Tasa Régimen MYPE / General:</span>
+                        <span class="fw-bold text-secondary">1.5 %</span>
+                    </div>
+                    <hr class="my-2" />
+                    <div class="d-flex justify-content-between fw-bold">
+                        <span>Impuesto a la Renta a Pagar:</span>
+                        <span class="text-primary fs-6">S/ @(((decimal)ViewBag.RentaPagar).ToString("N2"))</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

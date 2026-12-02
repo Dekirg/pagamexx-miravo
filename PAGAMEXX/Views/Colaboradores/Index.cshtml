@@ -1,0 +1,398 @@
+﻿@model IEnumerable<PAGAMEXX.Models.Colaborador>
+@using System.Globalization
+
+@{
+    ViewData["Title"] = "Gestión de Planilla y Colaboradores";
+    var culturaPe = new CultureInfo("es-PE");
+    var lista = Model?.ToList() ?? new List<PAGAMEXX.Models.Colaborador>();
+    int totalColab = ViewBag.TotalColaboradores != null ? Convert.ToInt32(ViewBag.TotalColaboradores) : lista.Count;
+    decimal totalPlanilla = ViewBag.TotalPlanilla != null ? Convert.ToDecimal(ViewBag.TotalPlanilla) : lista.Sum(x => x.SueldoBase);
+    decimal totalEssalud = ViewBag.TotalEssalud != null ? Convert.ToDecimal(ViewBag.TotalEssalud) : Math.Round(totalPlanilla * 0.09m, 2);
+    decimal costoTotalEmpleador = ViewBag.CostoTotalEmpleador != null ? Convert.ToDecimal(ViewBag.CostoTotalEmpleador) : Math.Round(totalPlanilla + totalEssalud, 2);
+}
+
+<style>
+    .hr-card {
+        border: 0;
+        border-radius: 14px;
+        background: #ffffff;
+        box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+    }
+
+    @@media print {
+        .sidebar, .top-navbar, footer, .no-print, .btn, .alert {
+            display: none !important;
+        }
+
+        .main-wrapper {
+            margin-left: 0 !important;
+            width: 100% !important;
+        }
+
+        .hr-card {
+            box-shadow: none !important;
+            border: 1px solid #dee2e6 !important;
+        }
+    }
+</style>
+
+<div class="container-fluid p-0">
+    <!-- Encabezado y Acciones -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h2 class="fw-bold mb-1 text-dark">Gestión de Personal &amp; Planilla (PLAME)</h2>
+            <p class="text-muted small mb-0">Control de remuneraciones, aportes EsSalud (9%), régimen pensionario y costo real del empleador.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2 no-print">
+            <form asp-action="CargarDemo" method="post" class="d-inline"
+                  onsubmit="return confirm('¿Deseas cargar colaboradores de ejemplo en la planilla?');">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-outline-secondary btn-sm px-3 py-2 fw-semibold">
+                    <i class="bi bi-person-plus-fill me-1"></i> Simular Equipo Demo
+                </button>
+            </form>
+            <button type="button" onclick="window.print()" class="btn btn-outline-dark btn-sm px-3 py-2 fw-semibold">
+                <i class="bi bi-file-earmark-pdf-fill text-danger me-1"></i> Descargar PDF
+            </button>
+            <button type="button" class="btn btn-primary btn-sm px-3 py-2 fw-semibold" data-bs-toggle="modal" data-bs-target="#modalCrearColaborador">
+                <i class="bi bi-person-plus me-1"></i> Nuevo Colaborador
+            </button>
+        </div>
+    </div>
+
+    <!-- Mensajes -->
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm small py-2" role="alert">
+            <i class="bi bi-check-circle-fill me-1"></i> @TempData["SuccessMessage"]
+            <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm small py-2" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-1"></i> @TempData["ErrorMessage"]
+            <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- Tarjetas Resumen -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="hr-card p-3 border-start border-primary border-4 h-100">
+                <span class="text-muted text-uppercase fw-bold" style="font-size: 0.7rem;">Trabajadores Activos</span>
+                <h4 class="fw-bold text-dark mt-1 mb-0">@totalColab</h4>
+                <small class="text-muted">Registrados en planilla</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="hr-card p-3 border-start border-dark border-4 h-100">
+                <span class="text-muted text-uppercase fw-bold" style="font-size: 0.7rem;">Planilla Bruta Mensual</span>
+                <h4 class="fw-bold text-dark mt-1 mb-0">S/ @totalPlanilla.ToString("N2", culturaPe)</h4>
+                <small class="text-muted">Suma de sueldos base</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="hr-card p-3 border-start border-warning border-4 h-100">
+                <span class="text-muted text-uppercase fw-bold" style="font-size: 0.7rem;">Aporte EsSalud (9% Empleador)</span>
+                <h4 class="fw-bold text-warning mt-1 mb-0">S/ @totalEssalud.ToString("N2", culturaPe)</h4>
+                <small class="text-muted">A cargo de la empresa</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="hr-card p-3 border-start border-success border-4 h-100">
+                <span class="text-muted text-uppercase fw-bold" style="font-size: 0.7rem;">Costo Total Empleador</span>
+                <h4 class="fw-bold text-success mt-1 mb-0">S/ @costoTotalEmpleador.ToString("N2", culturaPe)</h4>
+                <small class="text-muted">Sueldo base + EsSalud (9%)</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabla de Colaboradores con Filtros y Desglose -->
+    <div class="hr-card p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h5 class="fw-bold text-dark mb-0">Nómina Activa de Colaboradores</h5>
+                <small class="text-muted">Incluye aporte/descuento previsional referencial (ONP 13% / AFP 10% ref.) y costo total empresa</small>
+            </div>
+            <div class="d-flex gap-2 no-print">
+                <select id="filtroRegimen" class="form-select form-select-sm" style="width: 165px;">
+                    <option value="">Todos los regímenes</option>
+                    <option value="onp">ONP (13%)</option>
+                    <option value="afp">AFP (Todos)</option>
+                </select>
+                <input id="buscarColaborador" type="text" class="form-control form-control-sm" style="width: 210px;" placeholder="Buscar DNI, nombre o cargo..." />
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table id="tablaColaboradores" class="table table-hover align-middle mb-0" style="font-size: 0.84rem;">
+                <thead class="table-light small text-muted">
+                    <tr>
+                        <th>DNI / CE</th>
+                        <th>Nombres y Apellidos</th>
+                        <th>Cargo / Rol</th>
+                        <th>Régimen Pensión</th>
+                        <th class="text-end">Sueldo Base</th>
+                        <th class="text-end">Aporte Ref.</th>
+                        <th class="text-end">EsSalud (9%)</th>
+                        <th class="text-end">Costo Total</th>
+                        <th class="text-center no-print">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!lista.Any())
+                    {
+                        <tr>
+                            <td colspan="9" class="text-center py-4 text-muted">
+                                <i class="bi bi-people fs-3 d-block mb-1"></i>
+                                No hay colaboradores registrados. Presiona "Nuevo Colaborador" o "Simular Equipo Demo" para comenzar.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var c in lista)
+                        {
+                            decimal essaludInd = Math.Round(c.SueldoBase * 0.09m, 2);
+                            decimal tasaPensionRef = (c.RegimenPension ?? "").Contains("ONP", StringComparison.OrdinalIgnoreCase) ? 0.13m : 0.10m;
+                            decimal aportePensionRef = Math.Round(c.SueldoBase * tasaPensionRef, 2);
+                            decimal costoTotalInd = Math.Round(c.SueldoBase + essaludInd, 2);
+
+                            <tr data-regimen="@((c.RegimenPension ?? "").ToLower())"
+                                data-texto="@($"{c.Documento} {c.NombresCompletos} {c.Cargo} {c.RegimenPension}".ToLower())">
+                                <td class="fw-semibold">@c.Documento</td>
+                                <td class="fw-medium">@c.NombresCompletos</td>
+                                <td>
+                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">
+                                        @c.Cargo
+                                    </span>
+                                </td>
+                                <td>@c.RegimenPension</td>
+                                <td class="text-end fw-bold">S/ @c.SueldoBase.ToString("N2", culturaPe)</td>
+                                <td class="text-end text-muted" title="Referencia de aporte/descuento previsional">
+                                    S/ @aportePensionRef.ToString("N2", culturaPe) <small>(@((tasaPensionRef * 100).ToString("0"))%)</small>
+                                </td>
+                                <td class="text-end text-warning fw-semibold">S/ @essaludInd.ToString("N2", culturaPe)</td>
+                                <td class="text-end fw-bold text-success">S/ @costoTotalInd.ToString("N2", culturaPe)</td>
+                                <td class="text-center no-print">
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-primary me-1 btn-editar-colab"
+                                            title="Editar colaborador"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#modalEditarColaborador"
+                                            data-id="@c.IdColaborador"
+                                            data-doc="@c.Documento"
+                                            data-nombre="@c.NombresCompletos"
+                                            data-cargo="@c.Cargo"
+                                            data-regimen="@c.RegimenPension"
+                                            data-sueldo="@c.SueldoBase.ToString("0.00", CultureInfo.InvariantCulture)">
+                                        <i class="bi bi-pencil-square"></i>
+                                    </button>
+                                    <form asp-action="Eliminar" asp-route-id="@c.IdColaborador" method="post"
+                                          onsubmit="return confirm('¿Deseas dar de baja a este colaborador de la planilla?');" style="display:inline;">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Dar de baja">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL CREAR COLABORADOR -->
+<div class="modal fade no-print" id="modalCrearColaborador" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-bottom py-2">
+                <h6 class="modal-title fw-bold text-dark"><i class="bi bi-person-plus me-1"></i> Registrar Colaborador</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="Crear" method="post" class="form-colab-validada" novalidate>
+                @Html.AntiForgeryToken()
+                <div class="modal-body p-3" style="font-size: 0.85rem;">
+                    <div class="row g-2">
+                        <div class="col-md-6 mb-2">
+                            <label class="form-label fw-semibold mb-1">DNI (8 dígitos) / CE <span class="text-danger">*</span></label>
+                            <input type="text" name="Documento" class="form-control form-control-sm input-doc-colab"
+                                   placeholder="74839201" maxlength="12" required />
+                            <div class="invalid-feedback">Ingresa un DNI de 8 dígitos o CE válido (9-12 caracteres).</div>
+                        </div>
+                        <div class="col-md-6 mb-2">
+                            <label class="form-label fw-semibold mb-1">Sueldo Base (S/) <span class="text-danger">*</span></label>
+                            <input type="number" step="0.01" min="0.01" max="100000" name="SueldoBase"
+                                   class="form-control form-control-sm fw-bold input-sueldo-colab" placeholder="1500.00" required />
+                            <div class="invalid-feedback">Ingresa un sueldo mayor a S/ 0.00.</div>
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label fw-semibold mb-1">Nombres y Apellidos <span class="text-danger">*</span></label>
+                        <input type="text" name="NombresCompletos" class="form-control form-control-sm"
+                               minlength="3" maxlength="120" placeholder="Ej. Ana Torres Morales" required />
+                        <div class="invalid-feedback">Ingresa nombres y apellidos (mínimo 3 caracteres).</div>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-md-6 mb-2">
+                            <label class="form-label fw-semibold mb-1">Cargo / Puesto <span class="text-danger">*</span></label>
+                            <select name="Cargo" class="form-select form-select-sm" required>
+                                <option value="Creadora de contenido">Creadora de contenido</option>
+                                <option value="Filmadora">Filmadora</option>
+                                <option value="Editora">Editora</option>
+                                <option value="Community Manager">Community Manager</option>
+                                <option value="Otro">Otro</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-2">
+                            <label class="form-label fw-semibold mb-1">Régimen Pensionario <span class="text-danger">*</span></label>
+                            <select name="RegimenPension" class="form-select form-select-sm" required>
+                                <option value="ONP (13%)">ONP (13%)</option>
+                                <option value="AFP Integra">AFP Integra</option>
+                                <option value="AFP Prima">AFP Prima</option>
+                                <option value="AFP Profuturo">AFP Profuturo</option>
+                                <option value="AFP Habitat">AFP Habitat</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-top py-2">
+                    <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-sm btn-primary px-3">Guardar Registro</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL EDITAR COLABORADOR -->
+<div class="modal fade no-print" id="modalEditarColaborador" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-bottom py-2">
+                <h6 class="modal-title fw-bold text-dark"><i class="bi bi-pencil-square me-1"></i> Editar Colaborador</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="Editar" method="post" class="form-colab-validada" novalidate>
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="editIdColaborador" name="IdColaborador" />
+                <div class="modal-body p-3" style="font-size: 0.85rem;">
+                    <div class="row g-2">
+                        <div class="col-md-6 mb-2">
+                            <label class="form-label fw-semibold mb-1">DNI (8 dígitos) / CE <span class="text-danger">*</span></label>
+                            <input type="text" id="editDocumento" name="Documento" class="form-control form-control-sm input-doc-colab"
+                                   maxlength="12" required />
+                            <div class="invalid-feedback">Ingresa un DNI de 8 dígitos o CE válido (9-12 caracteres).</div>
+                        </div>
+                        <div class="col-md-6 mb-2">
+                            <label class="form-label fw-semibold mb-1">Sueldo Base (S/) <span class="text-danger">*</span></label>
+                            <input type="number" step="0.01" min="0.01" max="100000" id="editSueldoBase" name="SueldoBase"
+                                   class="form-control form-control-sm fw-bold input-sueldo-colab" required />
+                            <div class="invalid-feedback">Ingresa un sueldo mayor a S/ 0.00.</div>
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label fw-semibold mb-1">Nombres y Apellidos <span class="text-danger">*</span></label>
+                        <input type="text" id="editNombresCompletos" name="NombresCompletos" class="form-control form-control-sm"
+                               minlength="3" maxlength="120" required />
+                        <div class="invalid-feedback">Ingresa nombres y apellidos (mínimo 3 caracteres).</div>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-md-6 mb-2">
+                            <label class="form-label fw-semibold mb-1">Cargo / Puesto <span class="text-danger">*</span></label>
+                            <select id="editCargo" name="Cargo" class="form-select form-select-sm" required>
+                                <option value="Creadora de contenido">Creadora de contenido</option>
+                                <option value="Filmadora">Filmadora</option>
+                                <option value="Editora">Editora</option>
+                                <option value="Community Manager">Community Manager</option>
+                                <option value="Otro">Otro</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-2">
+                            <label class="form-label fw-semibold mb-1">Régimen Pensionario <span class="text-danger">*</span></label>
+                            <select id="editRegimenPension" name="RegimenPension" class="form-select form-select-sm" required>
+                                <option value="ONP (13%)">ONP (13%)</option>
+                                <option value="AFP Integra">AFP Integra</option>
+                                <option value="AFP Prima">AFP Prima</option>
+                                <option value="AFP Profuturo">AFP Profuturo</option>
+                                <option value="AFP Habitat">AFP Habitat</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-top py-2">
+                    <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-sm btn-primary px-3">Guardar Cambios</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            document.querySelectorAll('.form-colab-validada').forEach(function (form) {
+                form.addEventListener('submit', function (e) {
+                    var docInput = form.querySelector('.input-doc-colab');
+                    var sueldoInput = form.querySelector('.input-sueldo-colab');
+
+                    var doc = (docInput ? docInput.value : '').trim().toUpperCase();
+                    if (docInput) {
+                        docInput.value = doc;
+                        var okDni = /^\d{8}$/.test(doc);
+                        var okCe = /^[A-Z0-9]{9,12}$/.test(doc);
+                        docInput.setCustomValidity((okDni || okCe) ? '' : 'Documento inválido.');
+                    }
+
+                    var sueldo = sueldoInput ? parseFloat(sueldoInput.value) : 0;
+                    if (sueldoInput) {
+                        sueldoInput.setCustomValidity((isNaN(sueldo) || sueldo <= 0 || sueldo > 100000) ? 'Sueldo inválido.' : '');
+                    }
+
+                    if (!form.checkValidity()) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                    }
+
+                    form.classList.add('was-validated');
+                });
+            });
+
+            document.querySelectorAll('.btn-editar-colab').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    document.getElementById('editIdColaborador').value = this.dataset.id;
+                    document.getElementById('editDocumento').value = this.dataset.doc;
+                    document.getElementById('editNombresCompletos').value = this.dataset.nombre;
+                    document.getElementById('editCargo').value = this.dataset.cargo;
+                    document.getElementById('editRegimenPension').value = this.dataset.regimen;
+                    document.getElementById('editSueldoBase').value = this.dataset.sueldo;
+                });
+            });
+
+            var filtroRegimen = document.getElementById('filtroRegimen');
+            var buscarInput = document.getElementById('buscarColaborador');
+            var filas = document.querySelectorAll('#tablaColaboradores tbody tr[data-regimen]');
+
+            function filtrarTabla() {
+                var reg = (filtroRegimen ? filtroRegimen.value : '').toLowerCase();
+                var txt = (buscarInput ? buscarInput.value : '').trim().toLowerCase();
+
+                filas.forEach(function (tr) {
+                    var regFila = tr.getAttribute('data-regimen') || '';
+                    var txtFila = tr.getAttribute('data-texto') || '';
+                    var okReg = !reg || (reg === 'onp' ? regFila.includes('onp') : regFila.includes('afp'));
+                    var okTxt = !txt || txtFila.includes(txt);
+                    tr.style.display = (okReg && okTxt) ? '' : 'none';
+                });
+            }
+
+            if (filtroRegimen) filtroRegimen.addEventListener('change', filtrarTabla);
+            if (buscarInput) buscarInput.addEventListener('input', filtrarTabla);
+        })();
+    </script>
+}

@@ -1,0 +1,408 @@
+﻿@model IEnumerable<PAGAMEXX.Models.ReciboHonorario>
+@using System.Globalization
+
+@{
+    ViewData["Title"] = "Recibos por Honorarios (4ta Categoría)";
+    var culturaPe = new CultureInfo("es-PE");
+    var lista = Model?.ToList() ?? new List<PAGAMEXX.Models.ReciboHonorario>();
+    decimal totalBruto = lista.Sum(r => r.MontoTotal);
+    decimal totalRetencion = lista.Sum(r => r.Retencion);
+    decimal totalNeto = lista.Sum(r => r.MontoNeto);
+    int pendientes = lista.Count(r => !string.Equals(r.EstadoPago, "Pagado", StringComparison.OrdinalIgnoreCase));
+}
+
+<style>
+    .rh-card {
+        border: 0;
+        border-radius: 14px;
+        background: #ffffff;
+        box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+    }
+
+    @@media print {
+        .sidebar, .top-navbar, footer, .no-print, .btn, .alert {
+            display: none !important;
+        }
+
+        .main-wrapper {
+            margin-left: 0 !important;
+            width: 100% !important;
+        }
+
+        .rh-card {
+            box-shadow: none !important;
+            border: 1px solid #dee2e6 !important;
+        }
+    }
+</style>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h2 class="fw-bold m-0 text-dark">Recibos por Honorarios (4ta Categoría)</h2>
+        <small class="text-muted">Registro de servicios independientes, retención referencial del 8% (&gt; S/ 1,500) y control de pagos</small>
+    </div>
+    <div class="d-flex flex-wrap gap-2 no-print">
+        <form asp-action="CargarDemo" method="post" class="d-inline"
+              onsubmit="return confirm('¿Deseas cargar recibos de ejemplo en 4ta categoría?');">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-outline-secondary btn-sm px-3 py-2 fw-semibold">
+                <i class="bi bi-file-earmark-plus me-1"></i> Simular Recibos Demo
+            </button>
+        </form>
+        <button type="button" onclick="window.print()" class="btn btn-outline-dark btn-sm px-3 py-2 fw-semibold">
+            <i class="bi bi-file-earmark-pdf-fill text-danger me-1"></i> Descargar PDF
+        </button>
+        <button type="button" class="btn btn-primary btn-sm px-3 py-2 fw-semibold" data-bs-toggle="modal" data-bs-target="#modalRecibo">
+            <i class="bi bi-plus-lg me-1"></i> Nuevo Recibo
+        </button>
+    </div>
+</div>
+
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm small py-2" role="alert">
+        <i class="bi bi-check-circle-fill me-1"></i> @TempData["SuccessMessage"]
+        <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm small py-2" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-1"></i> @TempData["ErrorMessage"]
+        <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<!-- Tarjetas Resumen -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="rh-card p-3 border-start border-dark border-4 h-100">
+            <span class="text-muted small fw-bold text-uppercase">Total Bruto</span>
+            <h4 class="fw-bold mb-1 mt-1 text-dark">S/ @totalBruto.ToString("N2", culturaPe)</h4>
+            <small class="text-muted">@lista.Count recibo(s) registrado(s)</small>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="rh-card p-3 border-start border-warning border-4 h-100">
+            <span class="text-muted small fw-bold text-uppercase">Retención IR (8%)</span>
+            <h4 class="fw-bold mb-1 mt-1 text-warning">S/ @totalRetencion.ToString("N2", culturaPe)</h4>
+            <small class="text-muted">Aplica &gt; S/ 1,500 sin suspensión</small>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="rh-card p-3 border-start border-success border-4 h-100">
+            <span class="text-muted small fw-bold text-uppercase">Total Neto</span>
+            <h4 class="fw-bold mb-1 mt-1 text-success">S/ @totalNeto.ToString("N2", culturaPe)</h4>
+            <small class="text-muted">Bruto menos retención</small>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="rh-card p-3 border-start border-primary border-4 h-100">
+            <span class="text-muted small fw-bold text-uppercase">Pendientes de Pago</span>
+            <h4 class="fw-bold mb-1 mt-1 text-primary">@pendientes</h4>
+            <small class="text-muted">Por cancelar o confirmar</small>
+        </div>
+    </div>
+</div>
+
+<!-- Tabla de Registros -->
+<div class="rh-card p-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h5 class="fw-bold mb-0 text-dark">Historial de Recibos por Honorarios</h5>
+            <small class="text-muted">Cambia el estado entre Pagado y Pendiente o edita cualquier comprobante</small>
+        </div>
+        <div class="d-flex gap-2 no-print">
+            <select id="filtroEstadoRecibo" class="form-select form-select-sm" style="width: 150px;">
+                <option value="">Todos los estados</option>
+                <option value="pagado">Pagado</option>
+                <option value="pendiente">Pendiente</option>
+            </select>
+            <input id="buscarRecibo" type="text" class="form-control form-control-sm" style="width: 210px;" placeholder="Buscar emisor, RUC o servicio..." />
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table id="tablaRecibos" class="table table-hover align-middle mb-0" style="font-size: 0.84rem;">
+            <thead class="table-light small text-muted">
+                <tr>
+                    <th>N° Recibo</th>
+                    <th>RUC / Emisor</th>
+                    <th>Concepto / Servicio</th>
+                    <th class="text-end">Monto Total</th>
+                    <th class="text-end">Retención (8%)</th>
+                    <th class="text-end">Monto Neto</th>
+                    <th class="text-center">Estado</th>
+                    <th class="text-end no-print">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (lista.Any())
+                {
+                    foreach (var item in lista)
+                    {
+                        bool esPagado = string.Equals(item.EstadoPago, "Pagado", StringComparison.OrdinalIgnoreCase);
+                        <tr data-estado="@((item.EstadoPago ?? "").ToLower())"
+                            data-texto="@($"{item.SerieNumero} {item.RucEmisor} {item.NombreEmisor} {item.Concepto}".ToLower())">
+                            <td class="fw-bold">
+                                <div>@item.SerieNumero</div>
+                                <small class="text-muted">@(item.FechaEmision == default ? "-" : item.FechaEmision.ToString("dd/MM/yyyy"))</small>
+                            </td>
+                            <td>
+                                <div class="fw-medium">@item.NombreEmisor</div>
+                                <small class="text-muted">RUC: @item.RucEmisor</small>
+                            </td>
+                            <td>@item.Concepto</td>
+                            <td class="text-end fw-semibold">S/ @item.MontoTotal.ToString("N2", culturaPe)</td>
+                            <td class="text-end text-danger">
+                                @(item.Retencion > 0 ? $"S/ {item.Retencion.ToString("N2", culturaPe)}" : "S/ 0.00")
+                            </td>
+                            <td class="text-end fw-bold text-success">S/ @item.MontoNeto.ToString("N2", culturaPe)</td>
+                            <td class="text-center">
+                                <span class="badge @(esPagado ? "bg-success-subtle text-success" : "bg-warning-subtle text-warning-emphasis") px-2 py-1">
+                                    @(esPagado ? "Pagado" : "Pendiente")
+                                </span>
+                            </td>
+                            <td class="text-end no-print">
+                                <form asp-action="CambiarEstado" asp-route-id="@item.IdRecibo" method="post" class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-outline-success me-1" title="Cambiar estado Pagado/Pendiente">
+                                        <i class="bi bi-arrow-repeat"></i>
+                                    </button>
+                                </form>
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-primary me-1 btn-editar-recibo"
+                                        title="Editar recibo"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#modalEditarRecibo"
+                                        data-id="@item.IdRecibo"
+                                        data-serie="@item.SerieNumero"
+                                        data-ruc="@item.RucEmisor"
+                                        data-emisor="@item.NombreEmisor"
+                                        data-concepto="@item.Concepto"
+                                        data-monto="@item.MontoTotal.ToString("0.00", CultureInfo.InvariantCulture)"
+                                        data-estado="@(esPagado ? "Pagado" : "Pendiente")"
+                                        data-suspension="@(item.Retencion == 0 && item.MontoTotal > 1500 ? "true" : "false")">
+                                    <i class="bi bi-pencil-square"></i>
+                                </button>
+                                <form asp-action="Eliminar" asp-route-id="@item.IdRecibo" method="post" class="d-inline"
+                                      onsubmit="return confirm('¿Deseas eliminar este recibo por honorarios?');">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Eliminar recibo">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr>
+                        <td colspan="8" class="text-center py-5 text-muted">
+                            <i class="bi bi-file-earmark-text fs-2 d-block mb-2"></i>
+                            No hay recibos por honorarios registrados aún.
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal para Registrar Recibo -->
+<div class="modal fade no-print" id="modalRecibo" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <form asp-action="Crear" method="post" class="form-recibo-validado" novalidate>
+                @Html.AntiForgeryToken()
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Registrar Recibo por Honorarios</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" style="font-size: 0.85rem;">
+                    <div class="row g-2">
+                        <div class="col-md-6 mb-2">
+                            <label class="form-label fw-semibold">Serie y Número <span class="text-danger">*</span></label>
+                            <input type="text" name="SerieNumero" class="form-control form-control-sm input-serie-rh"
+                                   placeholder="E001-45" required />
+                            <div class="invalid-feedback">Usa formato como E001-45.</div>
+                        </div>
+                        <div class="col-md-6 mb-2">
+                            <label class="form-label fw-semibold">RUC Emisor (11 dígitos) <span class="text-danger">*</span></label>
+                            <input type="text" name="RucEmisor" class="form-control form-control-sm input-ruc-rh"
+                                   maxlength="11" placeholder="10123456789" required />
+                            <div class="invalid-feedback">El RUC debe tener 11 dígitos.</div>
+                        </div>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-md-6 mb-2">
+                            <label class="form-label fw-semibold">Monto Total (S/) <span class="text-danger">*</span></label>
+                            <input type="number" step="0.01" min="0.01" max="1000000" name="MontoTotal"
+                                   class="form-control form-control-sm fw-bold input-monto-rh" placeholder="0.00" required />
+                            <div class="invalid-feedback">Ingresa un monto mayor a S/ 0.00.</div>
+                        </div>
+                        <div class="col-md-6 mb-2">
+                            <label class="form-label fw-semibold">Estado de Pago</label>
+                            <select name="EstadoPago" class="form-select form-select-sm">
+                                <option value="Pagado">Pagado</option>
+                                <option value="Pendiente">Pendiente</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label fw-semibold">Nombres / Razón Social Emisor <span class="text-danger">*</span></label>
+                        <input type="text" name="NombreEmisor" class="form-control form-control-sm"
+                               minlength="2" maxlength="120" placeholder="Ej. Juan Pérez" required />
+                        <div class="invalid-feedback">Ingresa el nombre del emisor.</div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label fw-semibold">Concepto del Servicio <span class="text-danger">*</span></label>
+                        <input type="text" name="Concepto" class="form-control form-control-sm"
+                               minlength="3" maxlength="160" placeholder="Ej. Asesoría en Marketing Digital" required />
+                        <div class="invalid-feedback">Ingresa el concepto del servicio.</div>
+                    </div>
+                    <div class="form-check mt-2">
+                        <input class="form-check-input" type="checkbox" value="true" id="chkSuspensionCrear" name="tieneSuspension">
+                        <label class="form-check-label small text-muted" for="chkSuspensionCrear">
+                            Emisor cuenta con suspensión de retenciones de 4ta categoría (no aplica 8%)
+                        </label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-light border" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-sm btn-primary fw-semibold px-3">Guardar Recibo</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para Editar Recibo -->
+<div class="modal fade no-print" id="modalEditarRecibo" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <form asp-action="Editar" method="post" class="form-recibo-validado" novalidate>
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="editIdRecibo" name="IdRecibo" />
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Editar Recibo por Honorarios</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" style="font-size: 0.85rem;">
+                    <div class="row g-2">
+                        <div class="col-md-6 mb-2">
+                            <label class="form-label fw-semibold">Serie y Número <span class="text-danger">*</span></label>
+                            <input type="text" id="editSerieNumero" name="SerieNumero" class="form-control form-control-sm input-serie-rh" required />
+                        </div>
+                        <div class="col-md-6 mb-2">
+                            <label class="form-label fw-semibold">RUC Emisor (11 dígitos) <span class="text-danger">*</span></label>
+                            <input type="text" id="editRucEmisor" name="RucEmisor" class="form-control form-control-sm input-ruc-rh" maxlength="11" required />
+                        </div>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-md-6 mb-2">
+                            <label class="form-label fw-semibold">Monto Total (S/) <span class="text-danger">*</span></label>
+                            <input type="number" step="0.01" min="0.01" max="1000000" id="editMontoTotal" name="MontoTotal"
+                                   class="form-control form-control-sm fw-bold input-monto-rh" required />
+                        </div>
+                        <div class="col-md-6 mb-2">
+                            <label class="form-label fw-semibold">Estado de Pago</label>
+                            <select id="editEstadoPago" name="EstadoPago" class="form-select form-select-sm">
+                                <option value="Pagado">Pagado</option>
+                                <option value="Pendiente">Pendiente</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label fw-semibold">Nombres / Razón Social Emisor <span class="text-danger">*</span></label>
+                        <input type="text" id="editNombreEmisor" name="NombreEmisor" class="form-control form-control-sm" minlength="2" maxlength="120" required />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label fw-semibold">Concepto del Servicio <span class="text-danger">*</span></label>
+                        <input type="text" id="editConcepto" name="Concepto" class="form-control form-control-sm" minlength="3" maxlength="160" required />
+                    </div>
+                    <div class="form-check mt-2">
+                        <input class="form-check-input" type="checkbox" value="true" id="editTieneSuspension" name="tieneSuspension">
+                        <label class="form-check-label small text-muted" for="editTieneSuspension">
+                            Emisor cuenta con suspensión de retenciones de 4ta categoría (no aplica 8%)
+                        </label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-light border" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-sm btn-primary fw-semibold px-3">Guardar Cambios</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            document.querySelectorAll('.form-recibo-validado').forEach(function (form) {
+                form.addEventListener('submit', function (e) {
+                    var serieInput = form.querySelector('.input-serie-rh');
+                    var rucInput = form.querySelector('.input-ruc-rh');
+                    var montoInput = form.querySelector('.input-monto-rh');
+
+                    if (serieInput) {
+                        serieInput.value = (serieInput.value || '').trim().toUpperCase();
+                        serieInput.setCustomValidity(/^[A-Z0-9]{2,6}-\d{1,8}$/.test(serieInput.value) ? '' : 'Serie inválida.');
+                    }
+
+                    if (rucInput) {
+                        rucInput.value = (rucInput.value || '').trim();
+                        rucInput.setCustomValidity(/^\d{11}$/.test(rucInput.value) ? '' : 'RUC inválido.');
+                    }
+
+                    if (montoInput) {
+                        var monto = parseFloat(montoInput.value);
+                        montoInput.setCustomValidity((isNaN(monto) || monto <= 0 || monto > 1000000) ? 'Monto inválido.' : '');
+                    }
+
+                    if (!form.checkValidity()) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                    }
+
+                    form.classList.add('was-validated');
+                });
+            });
+
+            document.querySelectorAll('.btn-editar-recibo').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    document.getElementById('editIdRecibo').value = this.dataset.id;
+                    document.getElementById('editSerieNumero').value = this.dataset.serie;
+                    document.getElementById('editRucEmisor').value = this.dataset.ruc;
+                    document.getElementById('editNombreEmisor').value = this.dataset.emisor;
+                    document.getElementById('editConcepto').value = this.dataset.concepto;
+                    document.getElementById('editMontoTotal').value = this.dataset.monto;
+                    document.getElementById('editEstadoPago').value = this.dataset.estado;
+                    document.getElementById('editTieneSuspension').checked = (this.dataset.suspension === 'true');
+                });
+            });
+
+            var filtroEstado = document.getElementById('filtroEstadoRecibo');
+            var buscarInput = document.getElementById('buscarRecibo');
+            var filas = document.querySelectorAll('#tablaRecibos tbody tr[data-estado]');
+
+            function filtrarRecibos() {
+                var est = (filtroEstado ? filtroEstado.value : '').toLowerCase();
+                var txt = (buscarInput ? buscarInput.value : '').trim().toLowerCase();
+
+                filas.forEach(function (tr) {
+                    var estFila = tr.getAttribute('data-estado') || '';
+                    var txtFila = tr.getAttribute('data-texto') || '';
+                    var okEst = !est || estFila === est;
+                    var okTxt = !txt || txtFila.includes(txt);
+                    tr.style.display = (okEst && okTxt) ? '' : 'none';
+                });
+            }
+
+            if (filtroEstado) filtroEstado.addEventListener('change', filtrarRecibos);
+            if (buscarInput) buscarInput.addEventListener('input', filtrarRecibos);
+        })();
+    </script>
+}

@@ -1,0 +1,202 @@
+﻿@using System.Globalization
+@{
+    ViewData["Title"] = "Liquidación de Impuestos - PDT 621";
+    var culturaPe = new CultureInfo("es-PE");
+
+    decimal igvDebito = ViewBag.IgvDebito != null ? Convert.ToDecimal(ViewBag.IgvDebito) : 0m;
+    decimal igvCredito = ViewBag.IgvCredito != null ? Convert.ToDecimal(ViewBag.IgvCredito) : 0m;
+    decimal saldoFavorAnterior = ViewBag.SaldoFavorAnterior != null ? Convert.ToDecimal(ViewBag.SaldoFavorAnterior) : 0m;
+    decimal igvResultante = ViewBag.IgvResultante != null ? Convert.ToDecimal(ViewBag.IgvResultante) : 0m;
+    decimal saldoFavorIgv = ViewBag.SaldoFavorIgv != null ? Convert.ToDecimal(ViewBag.SaldoFavorIgv) : 0m;
+    decimal pagoRenta = ViewBag.PagoRenta != null ? Convert.ToDecimal(ViewBag.PagoRenta) : 0m;
+    decimal totalImpuestos = ViewBag.TotalImpuestos != null ? Convert.ToDecimal(ViewBag.TotalImpuestos) : 0m;
+    decimal totalVentasNeto = ViewBag.TotalVentasNeto != null ? Convert.ToDecimal(ViewBag.TotalVentasNeto) : 0m;
+    int cantVentas = ViewBag.CantidadVentas != null ? Convert.ToInt32(ViewBag.CantidadVentas) : 0;
+    int cantGastos = ViewBag.CantidadGastos != null ? Convert.ToInt32(ViewBag.CantidadGastos) : 0;
+}
+
+<style>
+    .tax-card {
+        border: 0;
+        border-radius: 14px;
+        background: #ffffff;
+        box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+    }
+
+    @@media print {
+        .sidebar, .top-navbar, footer, .no-print, .btn {
+            display: none !important;
+        }
+
+        .main-wrapper {
+            margin-left: 0 !important;
+            width: 100% !important;
+        }
+
+        .tax-card {
+            box-shadow: none !important;
+            border: 1px solid #dee2e6 !important;
+        }
+    }
+</style>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h2 class="fw-bold m-0 text-dark">Impuestos SUNAT (PDT 621)</h2>
+        <small class="text-muted">Liquidación referencial de IGV (18%) y Pago a Cuenta del Impuesto a la Renta (1.5% sobre base neta)</small>
+    </div>
+    <div class="d-flex flex-wrap gap-2 no-print">
+        <button type="button" onclick="window.print()" class="btn btn-outline-dark fw-semibold">
+            <i class="bi bi-file-earmark-pdf-fill text-danger me-1"></i> Descargar PDF
+        </button>
+        <a asp-action="Index" asp-route-saldoFavorAnterior="@saldoFavorAnterior" class="btn btn-outline-primary fw-semibold">
+            <i class="bi bi-arrow-clockwise me-1"></i> Recalcular Periodo
+        </a>
+        <button type="button" class="btn btn-primary fw-semibold" data-bs-toggle="modal" data-bs-target="#modalClaveSol">
+            <i class="bi bi-shield-check me-1"></i> Preparar Clave SOL
+        </button>
+    </div>
+</div>
+
+<!-- Tarjetas de Liquidación -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="tax-card p-3 border-start border-danger border-4 h-100">
+            <span class="text-muted small fw-bold text-uppercase">IGV Débito (Ventas)</span>
+            <h4 class="fw-bold mb-1 mt-1 text-danger">S/ @igvDebito.ToString("N2", culturaPe)</h4>
+            <small class="text-muted">@cantVentas comprobante(s) · Base neta: S/ @totalVentasNeto.ToString("N2", culturaPe)</small>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="tax-card p-3 border-start border-success border-4 h-100">
+            <span class="text-muted small fw-bold text-uppercase">IGV Crédito (Compras)</span>
+            <h4 class="fw-bold mb-1 mt-1 text-success">S/ @igvCredito.ToString("N2", culturaPe)</h4>
+            <small class="text-muted">@cantGastos gasto(s) registrados con crédito ref.</small>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="tax-card p-3 border-start border-primary border-4 h-100">
+            <span class="text-muted small fw-bold text-uppercase">Pago a Cuenta Renta (1.5%)</span>
+            <h4 class="fw-bold mb-1 mt-1 text-primary">S/ @pagoRenta.ToString("N2", culturaPe)</h4>
+            <small class="text-muted">Calculado sobre venta neta (S/ @totalVentasNeto.ToString("N2", culturaPe))</small>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="tax-card p-3 border-start border-dark border-4 h-100 bg-light">
+            <span class="text-muted small fw-bold text-uppercase">Total Estimado SUNAT</span>
+            <h4 class="fw-bold mb-1 mt-1 text-dark">S/ @totalImpuestos.ToString("N2", culturaPe)</h4>
+            <small class="text-muted">IGV resultante + Renta mensual</small>
+        </div>
+    </div>
+</div>
+
+<!-- Ajuste opcional de Saldo a Favor Anterior -->
+<div class="tax-card p-3 mb-4 no-print">
+    <form asp-action="Index" method="get" class="row g-2 align-items-end">
+        <div class="col-md-5">
+            <label for="saldoFavorAnterior" class="form-label small fw-bold mb-1">
+                Saldo a Favor del Periodo Anterior (S/) — Opcional
+            </label>
+            <input type="number" step="0.01" min="0" id="saldoFavorAnterior" name="saldoFavorAnterior"
+                   class="form-control form-control-sm" value="@saldoFavorAnterior.ToString("0.00", CultureInfo.InvariantCulture)" />
+        </div>
+        <div class="col-md-4">
+            <button type="submit" class="btn btn-sm btn-outline-secondary fw-semibold">
+                <i class="bi bi-sliders me-1"></i> Aplicar Saldo a Favor
+            </button>
+        </div>
+        <div class="col-md-3 text-md-end small text-muted">
+            Simula el arrastre de crédito fiscal del mes previo.
+        </div>
+    </form>
+</div>
+
+<!-- Detalle de Liquidación -->
+<div class="tax-card p-4 mb-3">
+    <h5 class="fw-bold mb-3"><i class="bi bi-receipt me-2 text-primary"></i>Resumen de Liquidación del Periodo</h5>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <tbody>
+                <tr>
+                    <td class="fw-bold">IGV Débito Fiscal (Ventas)</td>
+                    <td class="text-end">S/ @igvDebito.ToString("N2", culturaPe)</td>
+                </tr>
+                <tr>
+                    <td class="fw-bold text-success">Menos: IGV Crédito Fiscal (Compras / Gastos)</td>
+                    <td class="text-end text-success">- S/ @igvCredito.ToString("N2", culturaPe)</td>
+                </tr>
+                <tr>
+                    <td class="fw-bold text-success">Menos: Saldo a Favor del Periodo Anterior</td>
+                    <td class="text-end text-success">- S/ @saldoFavorAnterior.ToString("N2", culturaPe)</td>
+                </tr>
+                <tr>
+                    <td class="fw-bold">IGV Resultante del Mes a Pagar</td>
+                    <td class="text-end fw-semibold">S/ @igvResultante.ToString("N2", culturaPe)</td>
+                </tr>
+                @if (saldoFavorIgv > 0)
+                {
+                    <tr>
+                        <td class="fw-bold text-info">Crédito Fiscal / Saldo a Favor a Trasladar</td>
+                        <td class="text-end text-info fw-semibold">S/ @saldoFavorIgv.ToString("N2", culturaPe)</td>
+                    </tr>
+                }
+                <tr>
+                    <td class="fw-bold text-primary">Pago a Cuenta Impuesto a la Renta (1.5% Venta Neta)</td>
+                    <td class="text-end text-primary fw-semibold">S/ @pagoRenta.ToString("N2", culturaPe)</td>
+                </tr>
+                <tr class="table-light fw-bold fs-5">
+                    <td>Total Deuda Tributaria Referencial a Cancelar</td>
+                    <td class="text-end text-danger">S/ @totalImpuestos.ToString("N2", culturaPe)</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="alert alert-secondary border-0 small mb-0">
+    <i class="bi bi-info-circle-fill me-1"></i>
+    <strong>Nota de apoyo contable:</strong> Este cálculo es referencial con fines de gestión y control interno. La validación normativa final y la presentación oficial del PDT 621 / SIRE corresponden al contador y al portal oficial de SUNAT.
+</div>
+
+<!-- Modal Guía Clave SOL -->
+<div class="modal fade no-print" id="modalClaveSol" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold"><i class="bi bi-shield-check text-primary me-2"></i>Resumen para Declaración (SUNAT Operaciones en Línea)</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body small">
+                <p class="text-muted">Verifica estos importes antes de ingresar con tu RUC, usuario y Clave SOL:</p>
+                <ul class="list-group list-group-flush mb-3">
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span>Base Imponible Ventas:</span>
+                        <strong>S/ @totalVentasNeto.ToString("N2", culturaPe)</strong>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span>IGV Resultante:</span>
+                        <strong>S/ @igvResultante.ToString("N2", culturaPe)</strong>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span>Pago a Cuenta Renta (1.5%):</span>
+                        <strong>S/ @pagoRenta.ToString("N2", culturaPe)</strong>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between bg-light">
+                        <span class="fw-bold">Total Estimado a Pagar:</span>
+                        <strong class="text-danger">S/ @totalImpuestos.ToString("N2", culturaPe)</strong>
+                    </li>
+                </ul>
+                <p class="text-muted mb-0">MIRAVO no envía declaraciones juradas ni realiza pagos automáticos ante SUNAT.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-light border" data-bs-dismiss="modal">Cerrar</button>
+                <button type="button" onclick="window.print()" class="btn btn-sm btn-primary fw-semibold">
+                    <i class="bi bi-printer me-1"></i> Imprimir Hoja de Trabajo
+                </button>
+            </div>
+        </div>
+    </div>
+</div>

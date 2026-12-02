@@ -1,0 +1,100 @@
+﻿@{
+    ViewData["Title"] = "SIRE - Sistema Integrado de Registros Electrónicos";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold m-0">SIRE (RVIE / RCE) - SUNAT</h2>
+        <small class="text-muted">Registro de Ventas e Ingresos (RVIE) y Registro de Compras (RCE) Electrónicos</small>
+    </div>
+    <div class="d-flex gap-2">
+        <button class="btn btn-outline-primary"><i class="bi bi-cloud-arrow-down me-1"></i> Aceptar Propuesta SUNAT</button>
+        <button class="btn btn-primary"><i class="bi bi-file-earmark-zip me-1"></i> Generar Archivo Txt / Zip</button>
+    </div>
+</div>
+
+<!-- PESTAÑAS RVIE Y RCE -->
+<ul class="nav nav-tabs mb-4" id="sireTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active fw-semibold" id="rvie-tab" data-bs-toggle="tab" data-bs-target="#rvie" type="button" role="tab">
+            <i class="bi bi-receipt-cutoff me-1"></i> RVIE (Ventas)
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link fw-semibold" id="rce-tab" data-bs-toggle="tab" data-bs-target="#rce" type="button" role="tab">
+            <i class="bi bi-cart-check me-1"></i> RCE (Compras)
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content" id="sireTabsContent">
+    <!-- RVIE (VENTAS) -->
+    <div class="tab-pane fade show active" id="rvie" role="tabpanel">
+        <div class="row g-3 mb-4">
+            <div class="col-md-4">
+                <div class="card border-0 shadow-sm p-3">
+                    <span class="text-muted small fw-bold">TOTAL COMPROBANTES VENTA</span>
+                    <h3 class="fw-bold mb-0 text-dark">@ViewBag.TotalVentasCount</h3>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card border-0 shadow-sm p-3">
+                    <span class="text-muted small fw-bold">VALOR FACTURADO</span>
+                    <h3 class="fw-bold mb-0 text-primary">S/ @string.Format("{0:N2}", ViewBag.TotalVentasMonto)</h3>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card border-0 shadow-sm p-3 border-start border-primary border-4">
+                    <span class="text-muted small fw-bold">IGV DÉBITO FISCAL (18%)</span>
+                    <h3 class="fw-bold mb-0 text-primary">S/ @string.Format("{0:N2}", ViewBag.TotalVentasIgv)</h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <h5 class="fw-bold mb-3">Propuesta del Registro de Ventas (RVIE)</h5>
+                <p class="text-muted small">Módulos sincronizados con la facturación electrónica activa de MIRAVO S.A.C.</p>
+                <div class="alert alert-info d-flex align-items-center gap-2 m-0">
+                    <i class="bi bi-info-circle-fill fs-5"></i>
+                    <div>La información de ventas se encuentra lista para ser comparada contra el portal SOL SUNAT.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- RCE (COMPRAS) -->
+    <div class="tab-pane fade" id="rce" role="tabpanel">
+        <div class="row g-3 mb-4">
+            <div class="col-md-4">
+                <div class="card border-0 shadow-sm p-3">
+                    <span class="text-muted small fw-bold">TOTAL COMPROBANTES COMPRA</span>
+                    <h3 class="fw-bold mb-0 text-dark">@ViewBag.TotalComprasCount</h3>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card border-0 shadow-sm p-3">
+                    <span class="text-muted small fw-bold">GASTO BASE IMPONIBLE</span>
+                    <h3 class="fw-bold mb-0 text-dark">S/ @string.Format("{0:N2}", ViewBag.TotalComprasMonto)</h3>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card border-0 shadow-sm p-3 border-start border-success border-4">
+                    <span class="text-muted small fw-bold">IGV CRÉDITO FISCAL (18%)</span>
+                    <h3 class="fw-bold mb-0 text-success">S/ @string.Format("{0:N2}", ViewBag.TotalComprasIgv)</h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <h5 class="fw-bold mb-3">Propuesta del Registro de Compras (RCE)</h5>
+                <p class="text-muted small">Registros agregados desde la sección Gastos y Compras.</p>
+                <div class="alert alert-success d-flex align-items-center gap-2 m-0">
+                    <i class="bi bi-check-circle-fill fs-5"></i>
+                    <div>Propuesta cargada con crédito fiscal computable para el periodo activo.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,320 @@
+﻿@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
+    var periodoActual = DateTime.Now.ToString("MMMM yyyy", new System.Globalization.CultureInfo("es-PE"));
+    periodoActual = string.IsNullOrEmpty(periodoActual)
+        ? "Diciembre 2026"
+        : char.ToUpper(periodoActual[0]) + periodoActual.Substring(1);
+}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - PAGAMEXX</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <style>
+            :root {
+                --miravo-orange: #FF5E00;
+                --miravo-purple: #A100F2;
+                --miravo-gradient: linear-gradient(135deg, #FF5E00 0%, #A100F2 100%);
+                --miravo-dark: #12121A;
+                --sidebar-width: 260px;
+            }
+
+            body {
+                margin: 0;
+                padding: 0;
+                background-color: #f4f6f9;
+                display: flex;
+                min-height: 100vh;
+                color: #1e293b;
+            }
+
+            .sidebar {
+                width: var(--sidebar-width);
+                min-width: var(--sidebar-width);
+                background: var(--miravo-dark) !important;
+                color: #ffffff;
+                display: flex;
+                flex-direction: column;
+                position: fixed;
+                top: 0;
+                bottom: 0;
+                left: 0;
+                z-index: 1000;
+                overflow-y: auto;
+            }
+
+            .main-wrapper {
+                margin-left: var(--sidebar-width);
+                width: calc(100% - var(--sidebar-width));
+                display: flex;
+                flex-direction: column;
+                min-height: 100vh;
+            }
+
+            .brand-logo-text {
+                font-weight: 800;
+                font-size: 1.6rem;
+                letter-spacing: 1.5px;
+                background: var(--miravo-gradient);
+                background-clip: text;
+                -webkit-background-clip: text;
+                -webkit-text-fill-color: transparent;
+                color: transparent;
+                display: inline-block;
+            }
+
+            .brand-subtext {
+                color: #ffffff;
+                font-weight: 300;
+                font-size: 0.72rem;
+                display: block;
+                letter-spacing: 3px;
+                margin-top: -2px;
+            }
+
+            .sidebar-menu {
+                padding: 10px 0;
+                flex-grow: 1;
+            }
+
+            .menu-header {
+                font-size: 0.7rem;
+                text-transform: uppercase;
+                letter-spacing: 1px;
+                color: #6c757d;
+                padding: 16px 20px 6px;
+                font-weight: 700;
+            }
+
+            .nav-item-custom {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                padding: 10px 20px;
+                color: #a0a0b0;
+                text-decoration: none;
+                font-size: 0.88rem;
+                transition: all 0.2s ease;
+                border-left: 3px solid transparent;
+            }
+
+                .nav-item-custom.active {
+                    background: var(--miravo-gradient) !important;
+                    color: #ffffff !important;
+                    font-weight: 600;
+                    border-left: 3px solid #ffffff;
+                    box-shadow: 0 4px 12px rgba(161, 0, 242, 0.3);
+                }
+
+                .nav-item-custom:hover:not(.active) {
+                    background: rgba(255, 94, 0, 0.12) !important;
+                    color: var(--miravo-orange) !important;
+                }
+
+            .top-navbar {
+                background: #ffffff;
+                border-bottom: 1px solid #e9ecef;
+                padding: 12px 24px;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                position: sticky;
+                top: 0;
+                z-index: 900;
+            }
+
+            .btn-primary {
+                background: var(--miravo-gradient) !important;
+                border: none !important;
+                box-shadow: 0 4px 10px rgba(255, 94, 0, 0.25);
+            }
+
+                .btn-primary:hover {
+                    opacity: 0.92;
+                    box-shadow: 0 6px 14px rgba(161, 0, 242, 0.35);
+                }
+
+            .global-loader {
+                display: none;
+                position: fixed;
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                background: rgba(18, 18, 26, 0.6);
+                z-index: 2000;
+                align-items: center;
+                justify-content: center;
+                flex-direction: column;
+                color: #ffffff;
+                text-align: center;
+            }
+
+                .global-loader.show {
+                    display: flex;
+                }
+
+                .global-loader .spinner-border {
+                    width: 3rem;
+                    height: 3rem;
+                    color: var(--miravo-orange);
+                }
+
+                .global-loader .loader-text {
+                    margin-top: 14px;
+                    font-size: 0.9rem;
+                    font-weight: 600;
+                }
+    </style>
+</head>
+<body>
+    <div id="globalLoader" class="global-loader" role="status" aria-live="polite" aria-hidden="true">
+        <div class="spinner-border" aria-hidden="true"></div>
+        <div class="loader-text">Procesando, por favor espera...</div>
+    </div>
+
+    <aside class="sidebar">
+        <div class="sidebar-brand px-3 py-3 text-center border-bottom border-dark border-opacity-50">
+            <a class="text-decoration-none d-block" asp-controller="Home" asp-action="Index">
+                <span class="brand-logo-text">MIRAVO</span>
+                <span class="brand-subtext">STUDIO</span>
+            </a>
+        </div>
+
+        <div class="sidebar-menu">
+            <div class="menu-header">General</div>
+            <a asp-controller="Home" asp-action="Index" class="nav-item-custom @(currentController == "Home" ? "active" : "")">
+                <i class="bi bi-speedometer2"></i> Dashboard
+            </a>
+
+            <div class="menu-header">Gestión Financiera</div>
+            <a asp-controller="Gastos" asp-action="Index" class="nav-item-custom @(currentController == "Gastos" ? "active" : "")">
+                <i class="bi bi-receipt"></i> Gastos y Compras
+            </a>
+            <a asp-controller="Ventas" asp-action="Index" class="nav-item-custom @(currentController == "Ventas" ? "active" : "")">
+                <i class="bi bi-cart-check"></i> Ventas y Facturación
+            </a>
+
+            <div class="menu-header">SUNAT & Contabilidad</div>
+            <a asp-controller="Impuestos" asp-action="Index" class="nav-item-custom @(currentController == "Impuestos" ? "active" : "")">
+                <i class="bi bi-calculator"></i> Impuestos SUNAT (PDT)
+            </a>
+            <a asp-controller="Sire" asp-action="Index" class="nav-item-custom @(currentController == "Sire" ? "active" : "")">
+                <i class="bi bi-journal-bookmark"></i> SIRE (RVIE / RCE)
+            </a>
+            <a asp-controller="Detracciones" asp-action="Index" class="nav-item-custom @(currentController == "Detracciones" ? "active" : "")">
+                <i class="bi bi-arrow-down-up"></i> Detracciones / SPOT
+            </a>
+
+            <div class="menu-header">Personal & Planilla</div>
+            <a asp-controller="Colaboradores" asp-action="Index" class="nav-item-custom @(currentController == "Colaboradores" ? "active" : "")">
+                <i class="bi bi-people"></i> Colaboradores / PLAME
+            </a>
+            <a asp-controller="Recibos" asp-action="Index" class="nav-item-custom @(currentController == "Recibos" ? "active" : "")">
+                <i class="bi bi-file-earmark-text"></i> Recibos 4ta Categoría
+            </a>
+        </div>
+
+        @if (User.Identity != null && User.Identity.IsAuthenticated)
+        {
+            <div class="sidebar-footer px-3 py-3 border-top border-dark border-opacity-50">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div class="d-flex align-items-center gap-2 text-truncate me-2">
+                        <i class="bi bi-person-circle fs-5 text-secondary"></i>
+                        <div class="text-truncate">
+                            <div class="fw-bold text-white small text-truncate">@User.Identity.Name</div>
+                            <div class="text-muted extra-small" style="font-size: 0.68rem;">Empresa Activa</div>
+                        </div>
+                    </div>
+                    <a asp-controller="Account" asp-action="Logout" class="text-danger fs-5" title="Cerrar Sesión">
+                        <i class="bi bi-box-arrow-right"></i>
+                    </a>
+                </div>
+            </div>
+        }
+    </aside>
+
+    <div class="main-wrapper">
+        <header class="top-navbar">
+            <div class="d-flex align-items-center gap-2">
+                <span class="badge bg-primary-subtle text-primary fw-semibold px-2 py-1">RUC: 20601234567</span>
+                <span class="fw-semibold text-dark">MIRAVO S.A.C.</span>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+                <span class="badge bg-light text-dark border px-3 py-2 fw-semibold">
+                    <i class="bi bi-calendar3 me-1 text-primary"></i> Periodo: @periodoActual
+                </span>
+            </div>
+        </header>
+
+        <main role="main" class="p-4 flex-grow-1">
+            @if (TempData["ErrorMessage"] != null)
+            {
+                <div class="alert alert-danger alert-dismissible fade show small py-2" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i> @TempData["ErrorMessage"]
+                    <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
+                </div>
+            }
+
+            @RenderBody()
+        </main>
+
+        <footer class="bg-white border-top py-2 px-4 text-muted small text-end">
+            &copy; 2026 - PAGAMEXX ERP Financiero & Tributario SUNAT | MIRAVO STUDIO
+        </footer>
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+
+    <script>
+            (function () {
+                var loader = document.getElementById('globalLoader');
+
+                function resetFormState() {
+                    loader.classList.remove('show');
+                    loader.setAttribute('aria-hidden', 'true');
+                    document.querySelectorAll('form[data-submitting="true"]').forEach(function (f) {
+                        delete f.dataset.submitting;
+                        f.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(function (b) {
+                            b.disabled = false;
+                        });
+                    });
+                }
+
+                document.addEventListener('submit', function (e) {
+                    if (e.defaultPrevented) return;
+                    var form = e.target;
+                    if (!(form instanceof HTMLFormElement)) return;
+
+                    if (form.dataset.submitting === 'true') {
+                        e.preventDefault();
+                        return;
+                    }
+
+                    form.dataset.submitting = 'true';
+                    loader.classList.add('show');
+                    loader.setAttribute('aria-hidden', 'false');
+
+                    setTimeout(function () {
+                        form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(function (b) {
+                            b.disabled = true;
+                        });
+                    }, 0);
+                });
+
+                window.addEventListener('pageshow', function (e) {
+                    if (e.persisted) resetFormState();
+                });
+            })();
+    </script>
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

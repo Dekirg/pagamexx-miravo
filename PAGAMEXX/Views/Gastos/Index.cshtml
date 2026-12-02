@@ -1,0 +1,379 @@
+﻿@model IEnumerable<PAGAMEXX.Models.Gasto>
+@using System.Globalization
+
+@{
+    ViewData["Title"] = "Gastos - MIRAVO";
+    var categorias = new[] { "Operativo", "Mercadería", "Logística", "Marketing", "Servicios" };
+    var listaGastos = Model?.ToList() ?? new List<PAGAMEXX.Models.Gasto>();
+    decimal totalGastos = listaGastos.Sum(g => g.Monto);
+    decimal baseEstimada = Math.Round(totalGastos / 1.18m, 2);
+    decimal creditoFiscalEstimado = Math.Round(totalGastos - baseEstimada, 2);
+    var culturaPe = new CultureInfo("es-PE");
+}
+
+<style>
+    .gasto-card {
+        border: 0;
+        border-radius: 14px;
+        background: #ffffff;
+        box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+    }
+
+    .mini-kpi {
+        border: 0;
+        border-radius: 12px;
+        background: #ffffff;
+        box-shadow: 0 3px 14px rgba(15, 23, 42, 0.04);
+    }
+
+    @@media print {
+        .sidebar, .top-navbar, footer, .no-print, .btn, .alert {
+            display: none !important;
+        }
+
+        .main-wrapper {
+            margin-left: 0 !important;
+            width: 100% !important;
+        }
+
+        .gasto-card, .mini-kpi {
+            box-shadow: none !important;
+            border: 1px solid #dee2e6 !important;
+        }
+    }
+</style>
+
+<div class="container-fluid px-0">
+    <!-- Encabezado y Acciones -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h2 class="fw-bold text-dark mb-1">Registro de Gastos y Compras</h2>
+            <p class="text-muted small mb-0">Gestión de egresos, control de crédito fiscal referencial y trazabilidad por sub-categoría.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2 no-print">
+            <form asp-action="CargarGastosDemo" method="post" class="d-inline"
+                  onsubmit="return confirm('¿Deseas cargar gastos realistas entre Noviembre y Diciembre 2026?');">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-outline-secondary fw-semibold px-3 py-2">
+                    <i class="bi bi-database-add me-1"></i> Simular Gastos Oct–Dic
+                </button>
+            </form>
+            <button type="button" onclick="window.print()" class="btn btn-outline-dark fw-semibold px-3 py-2">
+                <i class="bi bi-file-earmark-pdf-fill text-danger me-1"></i> Descargar PDF
+            </button>
+        </div>
+    </div>
+
+    <!-- Mensajes de feedback -->
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i>@TempData["SuccessMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    <!-- Mini KPIs -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="mini-kpi p-3 border-start border-danger border-4">
+                <span class="text-muted small fw-bold text-uppercase">Total Egresos Registrados</span>
+                <h4 class="fw-bold text-danger mt-1 mb-0">S/ @totalGastos.ToString("N2", culturaPe)</h4>
+                <small class="text-muted">@listaGastos.Count comprobante(s) en el historial</small>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="mini-kpi p-3 border-start border-primary border-4">
+                <span class="text-muted small fw-bold text-uppercase">Crédito Fiscal IGV (18% Ref.)</span>
+                <h4 class="fw-bold text-primary mt-1 mb-0">S/ @creditoFiscalEstimado.ToString("N2", culturaPe)</h4>
+                <small class="text-muted">Base imponible ref.: S/ @baseEstimada.ToString("N2", culturaPe)</small>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="mini-kpi p-3 border-start border-secondary border-4">
+                <span class="text-muted small fw-bold text-uppercase">Categoría Principal</span>
+                @{
+                    var topCat = listaGastos
+                        .GroupBy(g => g.Categoria)
+                        .OrderByDescending(grp => grp.Sum(x => x.Monto))
+                        .FirstOrDefault();
+                }
+                <h4 class="fw-bold text-dark mt-1 mb-0">@(topCat?.Key ?? "Sin datos")</h4>
+                <small class="text-muted">
+                    @(topCat != null ? $"Acumulado: S/ {topCat.Sum(x => x.Monto).ToString("N2", culturaPe)}" : "Registra egresos para analizar")
+                </small>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Formulario de Registro con Validaciones -->
+        <div class="col-lg-4 no-print">
+            <div class="gasto-card p-4">
+                <h5 class="fw-bold text-dark mb-1"><i class="bi bi-plus-circle-fill text-primary me-2"></i>Registrar Nuevo Gasto</h5>
+                <p class="text-muted small mb-3">Completa todos los campos obligatorios con valores válidos.</p>
+
+                <form id="formRegistrarGasto" asp-action="Create" method="post" novalidate>
+                    @Html.AntiForgeryToken()
+
+                    <div class="mb-3">
+                        <label for="Concepto" class="form-label small fw-bold">Concepto / Descripción <span class="text-danger">*</span></label>
+                        <input id="Concepto" type="text" name="Concepto" class="form-control"
+                               minlength="3" maxlength="120" required
+                               placeholder="Ej. Envío a provincia / Materiales" />
+                        <div class="form-text small">Entre 3 y 120 caracteres.</div>
+                        <div class="invalid-feedback">Ingresa un concepto válido (mínimo 3 caracteres).</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="Proveedor" class="form-label small fw-bold">Proveedor (Razón Social, Nombre o RUC) <span class="text-danger">*</span></label>
+                        <input id="Proveedor" type="text" name="Proveedor" class="form-control"
+                               minlength="2" maxlength="100" required
+                               placeholder="Ej. Temu / 20512345678" />
+                        <div class="form-text small">Si ingresas solo dígitos, debe tener 8 (DNI) o 11 (RUC).</div>
+                        <div class="invalid-feedback" id="proveedorFeedback">Ingresa un proveedor válido (o RUC de 11 dígitos / DNI de 8 dígitos).</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="Categoria" class="form-label small fw-bold">Sub-categoría <span class="text-danger">*</span></label>
+                        <select id="Categoria" name="Categoria" class="form-select" required>
+                            @foreach (var cat in categorias)
+                            {
+                                <option value="@cat">@cat</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="Monto" class="form-label small fw-bold">Monto Total (S/) <span class="text-danger">*</span></label>
+                        <input id="Monto" type="number" step="0.01" min="0.01" max="1000000"
+                               name="Monto" class="form-control" required placeholder="0.00" />
+                        <div class="form-text small">Debe ser mayor a S/ 0.00 (hasta S/ 1,000,000.00).</div>
+                        <div class="invalid-feedback">Ingresa un monto mayor a S/ 0.00.</div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="FechaPago" class="form-label small fw-bold">Fecha de Pago <span class="text-danger">*</span></label>
+                        <input id="FechaPago" type="date" name="FechaPago" class="form-control"
+                               value="@DateTime.Now.ToString("yyyy-MM-dd")"
+                               max="@DateTime.Now.ToString("yyyy-MM-dd")" required />
+                        <div class="invalid-feedback">Selecciona una fecha de pago válida (no futura).</div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100 fw-bold py-2">
+                        <i class="bi bi-check2-circle me-1"></i> Registrar Gasto
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Tabla de Historial con Búsqueda y Filtro -->
+        <div class="col-lg-8">
+            <div class="gasto-card p-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <div>
+                        <h5 class="fw-bold text-dark mb-0">Historial de Gastos</h5>
+                        <small class="text-muted">Detalle cronológico de compras y gastos registrados</small>
+                    </div>
+                    <div class="d-flex gap-2 no-print">
+                        <select id="filtroCategoria" class="form-select form-select-sm" style="width: 155px;">
+                            <option value="">Todas las categorías</option>
+                            @foreach (var cat in categorias)
+                            {
+                                <option value="@cat.ToLower()">@cat</option>
+                            }
+                        </select>
+                        <input id="buscarGasto" type="text" class="form-control form-control-sm" style="width: 190px;" placeholder="Buscar proveedor o concepto..." />
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table id="tablaGastos" class="table table-hover align-middle mb-0">
+                        <thead class="table-light small text-muted">
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Proveedor</th>
+                                <th>Concepto</th>
+                                <th>Categoría</th>
+                                <th class="text-end">Monto</th>
+                                <th class="text-end no-print">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (listaGastos.Any())
+                            {
+                                foreach (var item in listaGastos)
+                                {
+                                    <tr data-categoria="@(item.Categoria?.ToLower() ?? "")"
+                                        data-texto="@($"{item.Proveedor} {item.Concepto}".ToLower())">
+                                        <td>@item.FechaPago.ToString("dd/MM/yyyy")</td>
+                                        <td class="fw-medium">@item.Proveedor</td>
+                                        <td>@item.Concepto</td>
+                                        <td>
+                                            <span class="badge bg-secondary-subtle text-secondary border px-2 py-1">
+                                                @item.Categoria
+                                            </span>
+                                        </td>
+                                        <td class="text-end fw-bold text-dark">S/ @item.Monto.ToString("N2", culturaPe)</td>
+                                        <td class="text-end no-print">
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-primary me-1 btn-editar-gasto"
+                                                    title="Editar"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#modalEditarGasto"
+                                                    data-id="@item.IdGasto"
+                                                    data-concepto="@item.Concepto"
+                                                    data-proveedor="@item.Proveedor"
+                                                    data-categoria="@item.Categoria"
+                                                    data-monto="@item.Monto.ToString("0.00", CultureInfo.InvariantCulture)"
+                                                    data-fecha="@item.FechaPago.ToString("yyyy-MM-dd")">
+                                                <i class="bi bi-pencil-square"></i>
+                                            </button>
+                                            <form asp-action="Delete" asp-route-id="@item.IdGasto" method="post" class="d-inline"
+                                                  onsubmit="return confirm('¿Estás seguro de eliminar este gasto?');">
+                                                @Html.AntiForgeryToken()
+                                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Eliminar">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                            else
+                            {
+                                <tr>
+                                    <td colspan="6" class="text-center text-muted py-4">No hay gastos registrados en este periodo.</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para Editar Gasto -->
+<div class="modal fade no-print" id="modalEditarGasto" tabindex="-1" aria-labelledby="modalEditarGastoLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="modalEditarGastoLabel">Editar Gasto</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form asp-action="Edit" method="post" id="formEditarGasto" novalidate>
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="editIdGasto" name="IdGasto" />
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="editConcepto" class="form-label small fw-bold">Concepto / Descripción</label>
+                        <input type="text" id="editConcepto" name="Concepto" class="form-control" minlength="3" maxlength="120" required />
+                    </div>
+                    <div class="mb-3">
+                        <label for="editProveedor" class="form-label small fw-bold">Proveedor</label>
+                        <input type="text" id="editProveedor" name="Proveedor" class="form-control" minlength="2" maxlength="100" required />
+                    </div>
+                    <div class="mb-3">
+                        <label for="editCategoria" class="form-label small fw-bold">Sub-categoría</label>
+                        <select id="editCategoria" name="Categoria" class="form-select" required>
+                            @foreach (var cat in categorias)
+                            {
+                                <option value="@cat">@cat</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="editMonto" class="form-label small fw-bold">Monto Total (S/)</label>
+                        <input type="number" step="0.01" min="0.01" max="1000000" id="editMonto" name="Monto" class="form-control" required />
+                    </div>
+                    <div class="mb-2">
+                        <label for="editFechaPago" class="form-label small fw-bold">Fecha de Pago</label>
+                        <input type="date" id="editFechaPago" name="FechaPago" class="form-control" max="@DateTime.Now.ToString("yyyy-MM-dd")" required />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary fw-semibold">Guardar Cambios</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const formCreate = document.getElementById('formRegistrarGasto');
+            const proveedorInput = document.getElementById('Proveedor');
+            const proveedorFeedback = document.getElementById('proveedorFeedback');
+            const montoInput = document.getElementById('Monto');
+            const conceptoInput = document.getElementById('Concepto');
+
+            function validarProveedor(input, feedbackEl) {
+                const val = (input.value || '').trim();
+                if (val.length < 2) {
+                    input.setCustomValidity('Mínimo 2 caracteres.');
+                    if (feedbackEl) feedbackEl.textContent = 'Ingresa un proveedor válido (mínimo 2 caracteres).';
+                    return false;
+                }
+                if (/^\d+$/.test(val) && val.length !== 8 && val.length !== 11) {
+                    input.setCustomValidity('Si ingresas solo números, debe ser DNI (8) o RUC (11).');
+                    if (feedbackEl) feedbackEl.textContent = 'Si ingresas solo números, debe tener exactamente 8 dígitos (DNI) o 11 dígitos (RUC).';
+                    return false;
+                }
+                input.setCustomValidity('');
+                return true;
+            }
+
+            if (formCreate) {
+                formCreate.addEventListener('submit', function (e) {
+                    const conceptoVal = (conceptoInput.value || '').trim();
+                    conceptoInput.setCustomValidity(conceptoVal.length < 3 ? 'Mínimo 3 caracteres.' : '');
+                    validarProveedor(proveedorInput, proveedorFeedback);
+
+                    const montoVal = parseFloat(montoInput.value);
+                    montoInput.setCustomValidity((isNaN(montoVal) || montoVal <= 0 || montoVal > 1000000) ? 'Monto inválido.' : '');
+
+                    if (!formCreate.checkValidity()) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                    }
+
+                    formCreate.classList.add('was-validated');
+                });
+            }
+
+            const filtroCat = document.getElementById('filtroCategoria');
+            const buscarInput = document.getElementById('buscarGasto');
+            const filas = document.querySelectorAll('#tablaGastos tbody tr[data-categoria]');
+
+            function aplicarFiltros() {
+                const catSel = (filtroCat?.value || '').toLowerCase();
+                const textoBuscado = (buscarInput?.value || '').trim().toLowerCase();
+
+                filas.forEach(tr => {
+                    const catFila = tr.getAttribute('data-categoria') || '';
+                    const textoFila = tr.getAttribute('data-texto') || '';
+                    const coincideCat = !catSel || catFila === catSel;
+                    const coincideTexto = !textoBuscado || textoFila.includes(textoBuscado);
+                    tr.style.display = (coincideCat && coincideTexto) ? '' : 'none';
+                });
+            }
+
+            filtroCat?.addEventListener('change', aplicarFiltros);
+            buscarInput?.addEventListener('input', aplicarFiltros);
+
+            document.querySelectorAll('.btn-editar-gasto').forEach(btn => {
+                btn.addEventListener('click', function () {
+                    document.getElementById('editIdGasto').value = this.dataset.id;
+                    document.getElementById('editConcepto').value = this.dataset.concepto;
+                    document.getElementById('editProveedor').value = this.dataset.proveedor;
+                    document.getElementById('editCategoria').value = this.dataset.categoria;
+                    document.getElementById('editMonto').value = this.dataset.monto;
+                    document.getElementById('editFechaPago').value = this.dataset.fecha;
+                });
+            });
+        })();
+    </script>
+}

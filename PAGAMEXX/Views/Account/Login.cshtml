@@ -1,0 +1,143 @@
+﻿@model PAGAMEXX.Models.LoginViewModel
+
+@{
+    Layout = null;
+    ViewData["Title"] = "Iniciar Sesión - PAGAMEXX";
+}
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"]</title>
+    <!-- Bootstrap CSS -->
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+    <style>
+            body {
+                background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+                min-height: 100vh;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            }
+
+            .login-card {
+                background: #ffffff;
+                border-radius: 16px;
+                box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+                padding: 2.5rem;
+                width: 100%;
+                max-width: 420px;
+                transition: transform 0.2s ease;
+            }
+
+            .brand-icon {
+                width: 54px;
+                height: 54px;
+                background: #2563eb;
+                color: #ffffff;
+                border-radius: 12px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 1.5rem;
+                margin: 0 auto 1rem auto;
+                box-shadow: 0 8px 16px rgba(37, 99, 235, 0.3);
+            }
+
+            .form-control {
+                border-radius: 8px;
+                padding: 0.75rem 1rem;
+                border: 1px solid #cbd5e1;
+                font-size: 0.95rem;
+            }
+
+                .form-control:focus {
+                    border-color: #2563eb;
+                    box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.15);
+                }
+
+            .btn-primary-custom {
+                background-color: #2563eb;
+                border: none;
+                border-radius: 8px;
+                padding: 0.8rem;
+                font-weight: 600;
+                letter-spacing: 0.3px;
+                color: white;
+                transition: all 0.2s ease;
+            }
+
+                .btn-primary-custom:hover {
+                    background-color: #1d4ed8;
+                    box-shadow: 0 6px 12px rgba(37, 99, 235, 0.3);
+                    transform: translateY(-1px);
+                }
+
+            .form-label {
+                font-weight: 600;
+                color: #334155;
+                font-size: 0.875rem;
+            }
+    </style>
+</head>
+<body>
+
+    <div class="login-card">
+        <!-- Logo / Icono -->
+        <div class="brand-icon">
+            <i class="bi bi-wallet2"></i>
+        </div>
+
+        <div class="text-center mb-4">
+            <h3 class="fw-bold text-dark mb-1">PAGAMEXX</h3>
+            <p class="text-muted small">Plataforma de Gestión Multiempresa</p>
+        </div>
+
+        <form asp-action="Login" method="post">
+            @Html.AntiForgeryToken()
+
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger p-2 small mb-3" role="alert"></div>
+
+            <div class="mb-3">
+                <label asp-for="Correo" class="form-label">Correo Electrónico</label>
+                <div class="input-group">
+                    <input asp-for="Correo" class="form-control" placeholder="nombre@empresa.com" autofocus />
+                </div>
+                <span asp-validation-for="Correo" class="text-danger small"></span>
+            </div>
+
+            <div class="mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <label asp-for="Password" class="form-label mb-0">Contraseña</label>
+                </div>
+                <input asp-for="Password" class="form-control" placeholder="••••••••" />
+                <span asp-validation-for="Password" class="text-danger small"></span>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div class="form-check">
+                    <input type="checkbox" class="form-check-input" id="rememberMe">
+                    <label class="form-check-label text-muted small" for="rememberMe">Recordarme</label>
+                </div>
+                <a href="#" class="text-decoration-none small text-primary fw-semibold">¿Olvidaste tu clave?</a>
+            </div>
+
+            <button type="submit" class="btn btn-primary-custom w-100">
+                Iniciar Sesión <i class="bi bi-arrow-right ms-1"></i>
+            </button>
+        </form>
+
+        <div class="text-center mt-4 pt-3 border-top">
+            <span class="text-muted small">© 2026 PAGAMEXX SaaS System</span>
+        </div>
+    </div>
+
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

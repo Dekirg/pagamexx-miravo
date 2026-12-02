@@ -1,0 +1,260 @@
+﻿@model IEnumerable<PAGAMEXX.Models.Venta>
+@using System.Globalization
+
+@{
+    ViewData["Title"] = "Gestión de Ventas";
+    var culturaPe = new CultureInfo("es-PE");
+    decimal totalBase = ViewBag.TotalBase != null ? (decimal)ViewBag.TotalBase : 0m;
+    decimal totalIgv = ViewBag.TotalIgv != null ? (decimal)ViewBag.TotalIgv : 0m;
+    decimal totalVentas = ViewBag.TotalVentas != null ? (decimal)ViewBag.TotalVentas : 0m;
+    int cantidadVentas = ViewBag.CantidadVentas != null ? (int)ViewBag.CantidadVentas : 0;
+}
+
+<style>
+    .venta-card {
+        border: 0;
+        border-radius: 14px;
+        background: #ffffff;
+        box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+    }
+
+    .kpi-venta {
+        border: 0;
+        border-radius: 12px;
+        background: #ffffff;
+        box-shadow: 0 3px 14px rgba(15, 23, 42, 0.04);
+    }
+
+    @@media print {
+        .sidebar, .top-navbar, footer, .no-print, .btn, .alert {
+            display: none !important;
+        }
+
+        .main-wrapper {
+            margin-left: 0 !important;
+            width: 100% !important;
+        }
+
+        .venta-card, .kpi-venta {
+            box-shadow: none !important;
+            border: 1px solid #dee2e6 !important;
+        }
+    }
+</style>
+
+<div class="container-fluid p-0">
+    <!-- Encabezado y Acciones -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h2 class="fw-bold mb-1 text-dark">Gestión de Ventas y Facturación</h2>
+            <span class="text-muted small">Panel de comprobantes electrónicos emitidos, desglose de IGV (18%) e ingresos contables</span>
+        </div>
+        <div class="d-flex flex-wrap gap-2 no-print">
+            <form asp-action="CargarDatosDemo" method="post" class="d-inline"
+                  onsubmit="return confirm('¿Deseas cargar ventas realistas entre el 29/10/2026 y el 01/12/2026 para simular actividad comercial?');">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-outline-secondary btn-sm px-3 py-2 fw-semibold">
+                    <i class="bi bi-database-add me-1"></i> Simular Ventas Oct–Dic
+                </button>
+            </form>
+            <button type="button" onclick="window.print()" class="btn btn-outline-dark btn-sm px-3 py-2 fw-semibold">
+                <i class="bi bi-file-earmark-pdf-fill text-danger me-1"></i> Descargar PDF
+            </button>
+            <button type="button" class="btn btn-primary btn-sm px-3 py-2 fw-semibold" data-bs-toggle="modal" data-bs-target="#modalCrearVenta">
+                <i class="bi bi-plus-lg me-1"></i> Registrar Venta
+            </button>
+        </div>
+    </div>
+
+    <!-- Mensajes de Notificación -->
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm small py-2" role="alert">
+            <i class="bi bi-check-circle-fill me-1"></i> @TempData["SuccessMessage"]
+            <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- Métricas del Módulo de Ventas -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="kpi-venta p-3 border-start border-dark border-4">
+                <span class="text-muted text-uppercase fw-bold" style="font-size: 0.7rem;">Total Transacciones</span>
+                <h4 class="fw-bold text-dark mt-1 mb-0">@cantidadVentas</h4>
+                <small class="text-muted">Comprobantes emitidos</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="kpi-venta p-3 border-start border-primary border-4">
+                <span class="text-muted text-uppercase fw-bold" style="font-size: 0.7rem;">Base Imponible Total</span>
+                <h4 class="fw-bold text-primary mt-1 mb-0">S/ @totalBase.ToString("N2", culturaPe)</h4>
+                <small class="text-muted">Valor venta neto</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="kpi-venta p-3 border-start border-danger border-4">
+                <span class="text-muted text-uppercase fw-bold" style="font-size: 0.7rem;">IGV Débito Total (18%)</span>
+                <h4 class="fw-bold text-danger mt-1 mb-0">S/ @totalIgv.ToString("N2", culturaPe)</h4>
+                <small class="text-muted">Impuesto trasladado SUNAT</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="kpi-venta p-3 border-start border-success border-4">
+                <span class="text-muted text-uppercase fw-bold" style="font-size: 0.7rem;">Total Ingresos Acumulados</span>
+                <h4 class="fw-bold text-success mt-1 mb-0">S/ @totalVentas.ToString("N2", culturaPe)</h4>
+                <small class="text-muted">Facturación bruta total</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabla de Registros -->
+    <div class="venta-card p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h5 class="fw-bold text-dark mb-0">Registro de Ventas e Ingresos</h5>
+                <small class="text-muted">Listado ordenado cronológicamente por fecha de emisión</small>
+            </div>
+            <div class="d-flex gap-2 no-print">
+                <select id="filtroTipoComprobante" class="form-select form-select-sm" style="width: 165px;">
+                    <option value="">Todos los tipos</option>
+                    <option value="factura">Factura Electrónica</option>
+                    <option value="boleta">Boleta de Venta</option>
+                </select>
+                <input id="buscarVenta" type="text" class="form-control form-control-sm" style="width: 210px;" placeholder="Buscar cliente, RUC o serie..." />
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table id="tablaVentas" class="table table-hover align-middle mb-0" style="font-size: 0.85rem;">
+                <thead class="table-light small text-muted">
+                    <tr>
+                        <th>Comprobante</th>
+                        <th>Cliente / Razón Social</th>
+                        <th>RUC / DNI</th>
+                        <th>Fecha</th>
+                        <th class="text-end">Base Impon.</th>
+                        <th class="text-end">IGV (18%)</th>
+                        <th class="text-end">Total</th>
+                        <th class="text-center no-print">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Any())
+                    {
+                        <tr>
+                            <td colspan="8" class="text-center py-4 text-muted">
+                                <i class="bi bi-inbox fs-3 d-block mb-1"></i>
+                                No hay ventas ni comprobantes registrados para esta empresa.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var v in Model)
+                        {
+                            <tr data-tipo="@(v.TipoComprobante?.ToLower() ?? "")"
+                                data-texto="@($"{v.NumeroComprobante} {v.Cliente} {v.RucCliente}".ToLower())">
+                                <td class="fw-semibold">
+                                    <span class="badge @(v.TipoComprobante == "Factura" ? "bg-primary-subtle text-primary" : "bg-info-subtle text-info") border me-1">
+                                        @v.TipoComprobante
+                                    </span>
+                                    @v.NumeroComprobante
+                                </td>
+                                <td class="fw-medium">@v.Cliente</td>
+                                <td>@(string.IsNullOrEmpty(v.RucCliente) ? "-" : v.RucCliente)</td>
+                                <td>@v.FechaEmision.ToString("dd/MM/yyyy")</td>
+                                <td class="text-end">S/ @v.MontoBase.ToString("N2", culturaPe)</td>
+                                <td class="text-end text-danger">S/ @v.Igv.ToString("N2", culturaPe)</td>
+                                <td class="text-end fw-bold text-success">S/ @v.MontoTotal.ToString("N2", culturaPe)</td>
+                                <td class="text-center no-print">
+                                    <button type="button" class="btn btn-sm btn-outline-primary me-1" title="Editar"
+                                            data-bs-toggle="modal" data-bs-target="#modalEditarVenta_@v.IdVenta">
+                                        <i class="bi bi-pencil-square"></i>
+                                    </button>
+                                    <form asp-action="Eliminar" asp-route-id="@v.IdVenta" method="post"
+                                          onsubmit="return confirm('¿Deseas eliminar este registro de venta?');" style="display:inline;">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Eliminar">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- MODALES DE EDICIÓN -->
+@if (Model.Any())
+{
+    @foreach (var v in Model)
+    {
+        <div class="modal fade no-print" id="modalEditarVenta_@v.IdVenta" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 shadow">
+                    <div class="modal-header border-bottom py-2">
+                        <h6 class="modal-title fw-bold text-dark"><i class="bi bi-pencil-square me-1"></i> Modificar Venta (@v.NumeroComprobante)</h6>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <form asp-action="Editar" method="post" class="form-venta-validada" novalidate>
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="IdVenta" value="@v.IdVenta" />
+
+                        <div class="modal-body p-3 text-start" style="font-size: 0.85rem;">
+                            <div class="row g-2">
+                                <div class="col-md-6 mb-2">
+                                    <label class="form-label fw-semibold mb-1">Tipo Comprobante <span class="text-danger">*</span></label>
+                                    <select name="TipoComprobante" class="form-select form-select-sm select-tipo-comp" required>
+                                        <option value="Factura" selected="@(v.TipoComprobante == "Factura")">Factura Electrónica</option>
+                                        <option value="Boleta" selected="@(v.TipoComprobante == "Boleta")">Boleta de Venta</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6 mb-2">
+                                    <label class="form-label fw-semibold mb-1">N° Comprobante <span class="text-danger">*</span></label>
+                                    <input type="text" name="NumeroComprobante" class="form-control form-control-sm input-serie"
+                                           value="@v.NumeroComprobante" pattern="^[FBfb]\d{3}-\d{1,8}$" maxlength="13" required />
+                                    <div class="invalid-feedback">Formato válido: F001-0001 o B001-0001.</div>
+                                </div>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label fw-semibold mb-1">Cliente / Razón Social <span class="text-danger">*</span></label>
+                                <input type="text" name="Cliente" class="form-control form-control-sm" value="@v.Cliente" minlength="3" maxlength="120" required />
+                                <div class="invalid-feedback">Ingresa el nombre o razón social (mínimo 3 caracteres).</div>
+                            </div>
+                            <div class="row g-2">
+                                <div class="col-md-6 mb-2">
+                                    <label class="form-label fw-semibold mb-1">RUC (11) / DNI (8)</label>
+                                    <input type="text" name="RucCliente" class="form-control form-control-sm input-doc-cliente"
+                                           value="@v.RucCliente" maxlength="11" inputmode="numeric" />
+                                    <div class="invalid-feedback">Factura requiere RUC de 11 dígitos; Boleta requiere DNI (8) o RUC (11).</div>
+                                </div>
+                                <div class="col-md-6 mb-2">
+                                    <label class="form-label fw-semibold mb-1">Fecha Emisión <span class="text-danger">*</span></label>
+                                    <input type="date" name="FechaEmision" class="form-control form-control-sm"
+                                           value="@v.FechaEmision.ToString("yyyy-MM-dd")" max="@DateTime.Now.ToString("yyyy-MM-dd")" required />
+                                </div>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label fw-semibold mb-1">Monto Total Incluido IGV (S/) <span class="text-danger">*</span></label>
+                                <input type="number" step="0.01" min="0.01" max="1000000" name="MontoTotal"
+                                       class="form-control form-control-sm fw-bold text-success input-monto-venta"
+                                       value="@v.MontoTotal.ToString("F2", CultureInfo.InvariantCulture)" required />
+                                <div class="invalid-feedback">El monto debe ser mayor a S/ 0.00.</div>
+                            </div>
+                        </div>
+                        <div class="modal-footer border-top py-2">
+                            <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Cancelar</button>
+                            <button type="submit" class="btn btn-sm btn-primary px-3">Actualizar Venta</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    }
+}
+
+<!-- MODAL
